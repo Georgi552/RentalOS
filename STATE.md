@@ -185,9 +185,10 @@ running them against the real project during development, not in CI.
 **The tenant portal is in use, but its pages have no tests.** Two tenants have
 accounts and have signed in against the live project (last on 27.11.2026). The
 policies are covered by `npm test`; the pages themselves are checked by running
-them. The portal's report and invoice pages have their own layout
-(`components/tenant-report.tsx`, `components/tenant-invoices.tsx`) but read the
-same views as the landlord's dashboard, so the figures cannot differ.
+them. The landlord's dashboard and the tenant's report render the same
+components (`components/ledger-report.tsx`) from the same view, so the two
+cannot show different figures; the invoice list is
+`components/tenant-invoices.tsx`.
 
 ## Things that will bite
 

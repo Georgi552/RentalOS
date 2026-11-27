@@ -1,16 +1,75 @@
 import { Icon, type IconName } from "@/components/icons";
-import { CHARGES_COLOR, PAID_COLOR, type ChartMonth } from "@/components/property-chart";
 import { balanceTone, currentMonth, isCredit, isDebt } from "@/lib/ledger";
 import { addMoney, formatMoney } from "@/lib/money";
 import { compareMoney } from "@/lib/types";
 
-// The tenant's report, drawn wider and plainer than the landlord's card: one
-// strip with this month's charges, a table of the months, and a chart.
+// One lease, read month by month: a strip with this month's charges and the
+// balance, a table of the months, and a chart.
 //
-// Every figure comes straight off lease_monthly_ledger. The only rules applied
-// here are the ones LeaseLedgerCard applies too - which month the balance
-// belongs to (currentMonth), that a split lease is read as two balances, and
-// that a month before its due date is "предстои" rather than a debt.
+// The landlord's dashboard and the tenant's portal render these same pieces
+// rather than each drawing its own. They carry three rules - which month the
+// balance belongs to (currentMonth), that a split lease is read as two
+// balances, and that a month before its due date is "предстои" rather than a
+// debt - and a second copy of those rules would be a second chance for the two
+// sides to disagree about what the tenant owes. Every figure comes straight off
+// lease_monthly_ledger.
+
+// Categorical slots 1 and 6 of the validated order (blue, green).
+// Validated on this pair: CVD delta-E 26.5, normal-vision 29.0, both above 3:1.
+export const CHARGES_COLOR = "#2a78d6";
+export const PAID_COLOR = "#008300";
+
+export type ChartMonth = {
+  month: string;
+  currency: string;
+  rent_due: string;
+  bills_electricity: string;
+  bills_water: string;
+  bills_heating: string;
+  bills_building_fee: string;
+  bills_internet: string;
+  bills_other: string;
+  expenses_due: string;
+  charges: string;
+  charges_due: string;
+  paid_rent: string;
+  paid_bills: string;
+  bills_and_expenses_due: string;
+  rent_balance: string;
+  bills_balance: string;
+  split_rent_and_bills: boolean;
+  due_date: string;
+  is_due: boolean;
+  paid: string;
+  balance: string;
+};
+
+export type LedgerCardRow = ChartMonth & {
+  lease_id: string;
+  property_id: string;
+  property: { id: string; name: string } | null;
+  tenant: { id: string; first_name: string; last_name: string } | null;
+};
+
+// Months arrive flat and ordered. One card per lease, cards sorted by property
+// name so the dashboard does not reshuffle between reloads.
+export function groupByLease(rows: LedgerCardRow[]) {
+  const byLease = new Map<string, LedgerCardRow[]>();
+  for (const row of rows) {
+    const list = byLease.get(row.lease_id);
+    if (list) list.push(row);
+    else byLease.set(row.lease_id, [row]);
+  }
+
+  return [...byLease.values()].sort((a, b) =>
+    (a[a.length - 1].property?.name ?? "").localeCompare(
+      b[b.length - 1].property?.name ?? "",
+      "bg",
+    ),
+  );
+}
+
+// ---------------------------------------------------------------------------
 
 const isZero = (value: string) => compareMoney(value, "0.00") === 0;
 const abs = (value: string) => value.replace("-", "");
@@ -70,8 +129,8 @@ export function MonthSummary({ months }: { months: ChartMonth[] }) {
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--accent-border)] bg-[var(--surface)] shadow-sm">
       <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-stretch">
-        <div className="col-span-2 flex items-center gap-3 px-5 py-4">
-          <span className="grid h-10 w-10 place-items-center rounded-lg bg-[var(--accent-surface)] text-[var(--accent-fg)]">
+        <div className="col-span-2 flex items-center gap-3 px-5 py-4 xl:gap-2.5 xl:px-4">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[var(--accent-surface)] text-[var(--accent-fg)]">
             <Icon name="calendar" className="h-5 w-5" />
           </span>
           <span>
@@ -85,11 +144,13 @@ export function MonthSummary({ months }: { months: ChartMonth[] }) {
         {parts.map((part) => (
           <div
             key={part.label}
-            className="flex items-center gap-3 px-5 py-3 sm:border-l sm:border-[var(--border)] sm:py-4"
+            className="flex items-center gap-3 px-5 py-3 sm:border-l sm:border-[var(--border)] sm:py-4 xl:flex-1 xl:gap-2 xl:px-3.5"
           >
-            <Icon name={part.icon} className="h-5 w-5 shrink-0 text-neutral-500" />
+            {/* Dropped where the strip runs the full width of a narrower page, so
+                every charge still fits on one line. */}
+            <Icon name={part.icon} className="h-5 w-5 shrink-0 text-neutral-500 xl:max-2xl:hidden" />
             <span>
-              <span className="block text-xs text-neutral-500">{part.label}</span>
+              <span className="block text-xs whitespace-nowrap text-neutral-500">{part.label}</span>
               <span className="block text-sm font-semibold tabular-nums">
                 {formatMoney(part.value(current), currency)}
               </span>
@@ -97,7 +158,7 @@ export function MonthSummary({ months }: { months: ChartMonth[] }) {
           </div>
         ))}
 
-        <div className="col-span-2 bg-[var(--accent-surface)] px-6 py-4 sm:ml-auto sm:min-w-56">
+        <div className="col-span-2 bg-[var(--accent-surface)] px-6 py-4 sm:ml-auto sm:min-w-56 sm:grow xl:min-w-0 xl:grow-0 xl:px-5">
           <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--accent-fg)]">
             <Icon name="sum" className="h-4 w-4" />
             Обща сума
@@ -219,13 +280,13 @@ function MonthTable({
         <table className="w-full text-sm tabular-nums">
           <thead>
             <tr className="text-neutral-500">
-              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-foreground">
+              <th className="px-3 py-3 2xl:px-4 text-left font-semibold whitespace-nowrap text-foreground">
                 Месец
               </th>
               {shown.map((column) => (
                 <th
                   key={column.label}
-                  className={`px-4 py-3 text-right font-medium whitespace-nowrap ${
+                  className={`px-3 py-3 2xl:px-4 text-right font-medium whitespace-nowrap ${
                     column.highlight
                       ? "rounded-t-lg bg-[var(--accent-surface)] font-semibold text-[var(--accent-fg)]"
                       : ""
@@ -242,7 +303,7 @@ function MonthTable({
                 key={month.month}
                 className={index < rows.length - 1 ? "border-b border-neutral-200" : ""}
               >
-                <td className="px-4 py-2.5 whitespace-nowrap">
+                <td className="px-3 py-2.5 2xl:px-4 whitespace-nowrap">
                   {month.month.slice(0, 7)}
                   {!month.is_due && (
                     <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-500">
@@ -253,7 +314,7 @@ function MonthTable({
                 {shown.map((column) => (
                   <td
                     key={column.label}
-                    className={`px-4 py-2.5 text-right whitespace-nowrap ${
+                    className={`px-3 py-2.5 2xl:px-4 text-right whitespace-nowrap ${
                       column.highlight
                         ? `bg-[var(--accent-surface)] font-semibold ${index === rows.length - 1 ? "rounded-b-lg" : ""}`
                         : ""
