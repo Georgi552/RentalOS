@@ -59,6 +59,28 @@ export function currentMonth<T extends { is_due: boolean }>(months: T[]): T {
   return [...months].reverse().find((month) => month.is_due) ?? months[months.length - 1];
 }
 
+const MONTH_NAMES = [
+  "Януари", "Февруари", "Март", "Април", "Май", "Юни",
+  "Юли", "Август", "Септември", "Октомври", "Ноември", "Декември",
+];
+
+// "2026-11" (or "2026-11-01") as "Ноември 2026".
+export function monthName(month: string) {
+  const [year, index] = month.split("-");
+  return `${MONTH_NAMES[Number(index) - 1]} ${year}`;
+}
+
+// "2026-11" moved by a number of months, without a Date's time zone in the way.
+export function shiftMonth(month: string, by: number) {
+  const [year, index] = month.split("-").map(Number);
+  const total = year * 12 + (index - 1) + by;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
+}
+
+export function thisMonth() {
+  return new Date().toISOString().slice(0, 7);
+}
+
 export function monthLabel(month: string) {
   return month.slice(0, 7);
 }

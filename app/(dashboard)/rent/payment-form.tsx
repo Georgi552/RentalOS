@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Field, FormError, SelectField, SubmitRow, TextAreaField } from "@/components/form";
+import { Field, FormError, SelectField, SubmitRow, TextAreaField, inputClass } from "@/components/form";
 import { formatMoney } from "@/lib/money";
 import type { PaymentFormState } from "./actions";
 
@@ -13,7 +13,33 @@ export type LeaseChoice = {
   split: boolean;
 };
 
-type Due = NonNullable<Parameters<typeof PaymentForm>[0]["due"]>;
+export type MonthChoice = { value: string; label: string };
+
+// What one lease owes in one month, worked out on the server from the ledger.
+export type DueInfo = {
+  currency: string;
+  split: boolean;
+  rent: string;
+  bills: string;
+  expenses: string;
+  charges: string;
+  billsAndExpenses: string;
+  balanceBefore: string;
+  rentBalanceBefore: string;
+  billsBalanceBefore: string;
+  // What the tenant's statement for this month asks for.
+  toPay: string;
+  rentToPay: string;
+  billsToPay: string;
+  // What is already recorded for the month. Saving replaces it, it does not add.
+  paid: string;
+  paidRent: string;
+  paidBills: string;
+  isDue: boolean;
+  dueDate: string;
+};
+
+const isZero = (value: string) => /^-?0+(\.0+)?$/.test(value);
 
 function Line({
   label,
@@ -35,201 +61,307 @@ function Line({
       }
     >
       <dt>{label}</dt>
-      <dd>{formatMoney(amount, currency)}</dd>
+      <dd className="tabular-nums">{formatMoney(amount, currency)}</dd>
     </div>
   );
 }
 
-function carried(balance: string) {
-  return balance.startsWith("-") ? "Пренесен дълг" : "Пренесен кредит";
+function Carried({ balance, currency }: { balance: string; currency: string }) {
+  if (isZero(balance)) return null;
+  return (
+    <Line
+      label={balance.startsWith("-") ? "Пренесен дълг" : "Пренесен кредит"}
+      amount={balance.replace("-", "")}
+      currency={currency}
+    />
+  );
 }
 
-function CombinedDue({ due }: { due: Due }) {
+// The figure the landlord came for, set apart, with a way to put it in the
+// amount field without typing it.
+function ToPay({
+  label,
+  amount,
+  currency,
+  onUse,
+}: {
+  label: string;
+  amount: string;
+  currency: string;
+  onUse: (amount: string) => void;
+}) {
+  return (
+    <div className="mt-3 flex items-center gap-3 rounded-md bg-[var(--accent-surface)] px-3 py-2">
+      <span className="min-w-0">
+        <span className="block text-xs text-[var(--accent-fg)]">{label}</span>
+        <span className="block text-xl font-bold tabular-nums text-[var(--accent-fg)]">
+          {formatMoney(amount, currency)}
+        </span>
+      </span>
+      {!isZero(amount) && (
+        <button
+          type="button"
+          onClick={() => onUse(amount)}
+          className="ml-auto shrink-0 rounded-md border border-[var(--accent-border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium hover:bg-neutral-50"
+        >
+          Попълни сумата
+        </button>
+      )}
+    </div>
+  );
+}
+
+function AlreadyPaid({ amount, currency }: { amount: string; currency: string }) {
+  if (isZero(amount)) return null;
+  return (
+    <p className="mt-2 text-xs text-amber-700">
+      За този месец вече е отбелязано {formatMoney(amount, currency)}. Новата сума го
+      заменя, не се добавя към него.
+    </p>
+  );
+}
+
+function CombinedDue({ due, onUse }: { due: DueInfo; onUse: (amount: string) => void }) {
   return (
     <div className="rounded-lg border border-neutral-200 px-4 py-3 text-sm">
       <p className="font-medium">Дължимо за месеца</p>
       <dl className="mt-2 space-y-1 text-neutral-600">
         <Line label="Наем" amount={due.rent} currency={due.currency} />
         <Line label="Сметки" amount={due.bills} currency={due.currency} />
-        <Line label="Разходи към наемателя" amount={due.expenses} currency={due.currency} />
-        {due.balanceBefore !== "0.00" && (
-          <Line
-            label={carried(due.balanceBefore)}
-            amount={due.balanceBefore.replace("-", "")}
-            currency={due.currency}
-          />
+        {!isZero(due.expenses) && (
+          <Line label="Разходи към наемателя" amount={due.expenses} currency={due.currency} />
         )}
-        <Line label="Общо" amount={due.charges} currency={due.currency} strong />
+        <Line label="Начислено за месеца" amount={due.charges} currency={due.currency} strong />
+        <Carried balance={due.balanceBefore} currency={due.currency} />
       </dl>
+      <ToPay label="За плащане" amount={due.toPay} currency={due.currency} onUse={onUse} />
+      <AlreadyPaid amount={due.paid} currency={due.currency} />
     </div>
   );
 }
 
-// Two panels, no combined total. A single "Общо" across both streams is exactly
+// Two panels, no combined total. A single figure across both streams is exactly
 // the number the split exists to stop the landlord from reaching for: money put
 // towards rent must not appear to have settled a bill.
-function SplitDue({ due }: { due: Due }) {
-  const rentBalance = due.rentBalanceBefore ?? "0.00";
-  const billsBalance = due.billsBalanceBefore ?? "0.00";
-
+function SplitDue({
+  due,
+  kind,
+  onUse,
+}: {
+  due: DueInfo;
+  kind: string;
+  onUse: (amount: string, kind: "rent" | "bills") => void;
+}) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <div className="rounded-lg border border-neutral-200 px-4 py-3 text-sm">
-        <p className="font-medium">Наем за месеца</p>
+      <div
+        className={`rounded-lg border px-4 py-3 text-sm ${kind === "rent" ? "border-[var(--accent-border)]" : "border-neutral-200"}`}
+      >
+        <p className="font-medium">Наем</p>
         <dl className="mt-2 space-y-1 text-neutral-600">
           <Line label="Начислено" amount={due.rent} currency={due.currency} />
-          {rentBalance !== "0.00" && (
-            <Line
-              label={carried(rentBalance)}
-              amount={rentBalance.replace("-", "")}
-              currency={due.currency}
-            />
-          )}
+          <Carried balance={due.rentBalanceBefore} currency={due.currency} />
         </dl>
+        <ToPay
+          label="За плащане"
+          amount={due.rentToPay}
+          currency={due.currency}
+          onUse={(amount) => onUse(amount, "rent")}
+        />
+        {kind === "rent" && <AlreadyPaid amount={due.paidRent} currency={due.currency} />}
       </div>
 
-      <div className="rounded-lg border border-neutral-200 px-4 py-3 text-sm">
-        <p className="font-medium">Сметки за месеца</p>
+      <div
+        className={`rounded-lg border px-4 py-3 text-sm ${kind === "bills" ? "border-[var(--accent-border)]" : "border-neutral-200"}`}
+      >
+        <p className="font-medium">Сметки</p>
         <dl className="mt-2 space-y-1 text-neutral-600">
-          <Line label="Сметки" amount={due.bills} currency={due.currency} />
-          <Line label="Разходи към наемателя" amount={due.expenses} currency={due.currency} />
-          {/* Before the carried balance, not after: the total is what this month
-              charged, and a reader takes the last strong line as the sum of
-              everything above it. */}
-          <Line
-            label="Начислено"
-            amount={due.billsAndExpenses ?? due.bills}
-            currency={due.currency}
-            strong
-          />
-          {billsBalance !== "0.00" && (
-            <Line
-              label={carried(billsBalance)}
-              amount={billsBalance.replace("-", "")}
-              currency={due.currency}
-            />
-          )}
+          <Line label="Начислено" amount={due.billsAndExpenses} currency={due.currency} />
+          <Carried balance={due.billsBalanceBefore} currency={due.currency} />
         </dl>
+        <ToPay
+          label="За плащане"
+          amount={due.billsToPay}
+          currency={due.currency}
+          onUse={(amount) => onUse(amount, "bills")}
+        />
+        {kind === "bills" && <AlreadyPaid amount={due.paidBills} currency={due.currency} />}
       </div>
     </div>
   );
+}
+
+// The amount already recorded for this lease, month and kind: what a payment
+// being corrected starts from.
+function recorded(due: DueInfo | undefined, kind: string) {
+  if (!due) return "";
+  const amount = due.split
+    ? kind === "rent"
+      ? due.paidRent
+      : kind === "bills"
+        ? due.paidBills
+        : "0.00"
+    : due.paid;
+  return isZero(amount) ? "" : amount;
 }
 
 export function PaymentForm({
   action,
   leases,
-  defaults,
+  months,
   due,
-  split,
+  defaults,
+  returnTo,
   submitLabel,
-  cancelHref,
 }: {
   action: (state: PaymentFormState, formData: FormData) => Promise<PaymentFormState>;
   leases: LeaseChoice[];
-  defaults?: {
-    lease_id?: string;
-    period_month?: string;
-    paid_amount?: string;
-    kind?: string;
-    payment_date?: string;
-    notes?: string;
-  };
-  // What the ledger says is owed for the chosen month, when it is known.
-  due?: {
-    charges: string;
-    rent: string;
-    bills: string;
-    expenses: string;
-    balanceBefore: string;
-    currency: string;
-    // A split lease carries the two streams apart, so the panel can show each
-    // with its own carried balance instead of one total covering both.
-    split?: boolean;
-    billsAndExpenses?: string;
-    rentBalanceBefore?: string;
-    billsBalanceBefore?: string;
-  };
-  // Balances for the lease arrived at through a link, shown beside the choice.
-  split?: { rentBalance: string; billsBalance: string; kind: string };
+  months: MonthChoice[];
+  // Keyed "lease_id|YYYY-MM".
+  due: Record<string, DueInfo>;
+  defaults: { lease_id: string; period_month: string; kind: string };
+  returnTo: string;
   submitLabel: string;
-  cancelHref: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
 
-  const value = (key: string, fallback = "") =>
-    state.values?.[key] ?? (defaults as Record<string, string> | undefined)?.[key] ?? fallback;
+  const [leaseId, setLeaseId] = useState(state.values?.lease_id ?? defaults.lease_id);
+  const [month, setMonth] = useState(state.values?.period_month ?? defaults.period_month);
+  const [kind, setKind] = useState(state.values?.kind ?? defaults.kind);
 
-  // The lease drives whether a kind is needed, and it can be chosen here, so
-  // the answer cannot be settled on the server before the form is drawn.
-  const [leaseId, setLeaseId] = useState(value("lease_id"));
-  const needsKind = leases
-    ? (leases.find((option) => option.value === leaseId)?.split ?? false)
-    : Boolean(split);
+  const lease = leases.find((option) => option.value === leaseId);
+  const current = leaseId ? due[`${leaseId}|${month}`] : undefined;
+  const needsKind = lease?.split ?? false;
+
+  // The amount follows the choice above it until the landlord types one: it
+  // starts from whatever is already recorded, so correcting a payment does not
+  // mean retyping it.
+  const [amount, setAmount] = useState(
+    state.values?.paid_amount ?? recorded(current, defaults.kind),
+  );
+  const [typed, setTyped] = useState(Boolean(state.values?.paid_amount));
+
+  function choose(next: { lease?: string; month?: string; kind?: string }) {
+    const nextLease = next.lease ?? leaseId;
+    const nextMonth = next.month ?? month;
+    const nextKind = next.kind ?? kind;
+    if (next.lease !== undefined) setLeaseId(nextLease);
+    if (next.month !== undefined) setMonth(nextMonth);
+    if (next.kind !== undefined) setKind(nextKind);
+    if (!typed) setAmount(recorded(due[`${nextLease}|${nextMonth}`], nextKind));
+  }
+
+  function fillAmount(value: string, forKind?: "rent" | "bills") {
+    if (forKind) setKind(forKind);
+    setAmount(value);
+    setTyped(true);
+  }
 
   return (
-    <form action={formAction} className="mt-6 max-w-lg space-y-4">
+    <form action={formAction} className="mt-6 max-w-xl space-y-4">
       <FormError message={state.error} />
-
-      {due && (due.split ? <SplitDue due={due} /> : <CombinedDue due={due} />)}
+      <input type="hidden" name="return_to" value={returnTo} />
 
       <SelectField
-        label="Договор"
+        label="Имот и договор"
         name="lease_id"
         required
         value={leaseId}
-        onChange={setLeaseId}
+        onChange={(value) => choose({ lease: value })}
         error={state.fieldErrors?.lease_id}
         options={leases}
         placeholder="Избери договор"
       />
 
-      <div className="grid grid-cols-2 gap-4">
-        <Field
-          label="Месец"
+      <label className="block">
+        <span className="text-sm font-medium">
+          Месец<span className="text-red-600"> *</span>
+        </span>
+        <select
           name="period_month"
           required
-          defaultValue={value("period_month")}
-          error={state.fieldErrors?.period_month}
-          hint="Формат: 2026-08"
-          maxLength={7}
-        />
-        <Field
-          label="Платена сума"
-          name="paid_amount"
-          required
-          defaultValue={value("paid_amount", "0")}
-          error={state.fieldErrors?.paid_amount}
-          hint="Колко е платил наемателят"
-        />
-      </div>
+          value={month}
+          onChange={(event) => choose({ month: event.currentTarget.value })}
+          className={inputClass}
+          aria-invalid={state.fieldErrors?.period_month ? true : undefined}
+        >
+          {months.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        {state.fieldErrors?.period_month && (
+          <span className="mt-1 block text-xs text-red-600">{state.fieldErrors.period_month}</span>
+        )}
+      </label>
+
+      {leaseId &&
+        (current ? (
+          current.split ? (
+            <SplitDue due={current} kind={kind} onUse={fillAmount} />
+          ) : (
+            <CombinedDue due={current} onUse={fillAmount} />
+          )
+        ) : (
+          <p className="rounded-lg border border-dashed border-neutral-300 px-4 py-3 text-sm text-neutral-500">
+            Няма начисления по този договор за избрания месец.
+          </p>
+        ))}
 
       {needsKind && (
         <SelectField
           label="За какво е плащането"
           name="kind"
           required
-          defaultValue={value("kind", split?.kind ?? "")}
+          value={kind}
+          onChange={(value) => choose({ kind: value })}
           error={state.fieldErrors?.kind}
           options={[
-            { value: "rent", label: split ? `Наем — баланс ${split.rentBalance}` : "Наем" },
-            { value: "bills", label: split ? `Сметки — баланс ${split.billsBalance}` : "Сметки" },
+            { value: "rent", label: "Наем" },
+            { value: "bills", label: "Сметки" },
           ]}
           placeholder="Избери"
           hint="По този договор наемът и сметките имат отделни баланси"
         />
       )}
 
-      <Field
-        label="Дата на плащане"
-        name="payment_date"
-        type="date"
-        defaultValue={value("payment_date")}
-        error={state.fieldErrors?.payment_date}
-      />
+      <div className="grid grid-cols-2 gap-4">
+        <label className="block">
+          <span className="text-sm font-medium">
+            Платена сума<span className="text-red-600"> *</span>
+          </span>
+          <input
+            name="paid_amount"
+            required
+            inputMode="decimal"
+            value={amount}
+            onChange={(event) => {
+              setAmount(event.currentTarget.value);
+              setTyped(true);
+            }}
+            placeholder="0.00"
+            className={inputClass}
+            aria-invalid={state.fieldErrors?.paid_amount ? true : undefined}
+          />
+          {state.fieldErrors?.paid_amount ? (
+            <span className="mt-1 block text-xs text-red-600">{state.fieldErrors.paid_amount}</span>
+          ) : (
+            <span className="mt-1 block text-xs text-neutral-500">Колко е платил наемателят</span>
+          )}
+        </label>
+        <Field
+          label="Дата на плащане"
+          name="payment_date"
+          type="date"
+          defaultValue={state.values?.payment_date ?? ""}
+          error={state.fieldErrors?.payment_date}
+        />
+      </div>
 
-      <TextAreaField label="Бележки" name="notes" defaultValue={value("notes")} />
+      <TextAreaField label="Бележки" name="notes" defaultValue={state.values?.notes ?? ""} />
 
-      <SubmitRow pending={pending} submitLabel={submitLabel} cancelHref={cancelHref} />
+      <SubmitRow pending={pending} submitLabel={submitLabel} cancelHref={returnTo} />
     </form>
   );
 }

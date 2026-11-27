@@ -2,6 +2,7 @@ import { Icon, type IconName } from "@/components/icons";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatBytes } from "@/lib/documents";
 import { BILL_TYPE_LABELS, label } from "@/lib/labels";
+import { monthName } from "@/lib/ledger";
 import { addMoney, formatMoney } from "@/lib/money";
 
 type ChargeRow = {
@@ -40,16 +41,6 @@ type Line = {
 };
 
 type Month = { month: string; lines: Line[]; totals: Map<string, string> };
-
-const MONTH_NAMES = [
-  "Януари", "Февруари", "Март", "Април", "Май", "Юни",
-  "Юли", "Август", "Септември", "Октомври", "Ноември", "Декември",
-];
-
-function monthTitle(month: string) {
-  const [year, index] = month.split("-");
-  return `${MONTH_NAMES[Number(index) - 1]} ${year}`;
-}
 
 const BILL_ICONS: Record<string, IconName> = {
   electricity: "electricity",
@@ -192,7 +183,7 @@ export function InvoiceMonths({
               <summary className="flex cursor-pointer list-none items-center gap-4 px-5 py-4 hover:bg-neutral-50 group-open:bg-[var(--accent-surface)] [&::-webkit-details-marker]:hidden">
                 <Icon name="calendar" className="h-5 w-5 shrink-0 text-neutral-500" />
                 <span className="min-w-0">
-                  <span className="block text-base font-semibold">{monthTitle(month.month)}</span>
+                  <span className="block text-base font-semibold">{monthName(month.month)}</span>
                   <span className="block text-xs text-neutral-500">
                     {month.lines.length}{" "}
                     {month.lines.length === 1 ? "документ" : "документа"}

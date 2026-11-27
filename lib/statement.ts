@@ -206,7 +206,7 @@ function negate(value: string) {
 // A credit larger than the month's charges leaves nothing to pay. Without the
 // floor the tenant is asked for a negative amount, which reads as nonsense on
 // an invoice and is the sort of thing that gets a landlord a phone call.
-function amountToPay(charges: string, balanceBefore: string) {
+export function amountToPay(charges: string, balanceBefore: string) {
   const total = addMoney(charges, negate(balanceBefore));
   return total.startsWith("-") ? "0.00" : total;
 }

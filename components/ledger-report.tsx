@@ -118,7 +118,15 @@ function BalanceLine({ label, balance, currency }: { label?: string; balance: st
   return <p className="text-xs text-[var(--accent-fg)] opacity-80">{prefix}платено изцяло</p>;
 }
 
-export function MonthSummary({ months }: { months: ChartMonth[] }) {
+export function MonthSummary({
+  months,
+  action,
+}: {
+  months: ChartMonth[];
+  // Something to do about the total, drawn under it: the landlord's
+  // "Отбележи плащане". The tenant's portal passes nothing.
+  action?: React.ReactNode;
+}) {
   const current = currentMonth(months);
   const latest = months[months.length - 1];
   const currency = current.currency;
@@ -178,6 +186,7 @@ export function MonthSummary({ months }: { months: ChartMonth[] }) {
               <BalanceLine balance={current.balance} currency={currency} />
             </div>
           )}
+          {action && <div className="no-print mt-3">{action}</div>}
         </div>
       </div>
 

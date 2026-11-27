@@ -107,7 +107,18 @@ function LeaseSection({ months }: { months: LedgerCardRow[] }) {
         </div>
 
         <div className="min-w-0 2xl:flex-1">
-          <MonthSummary months={months} />
+          <MonthSummary
+            months={months}
+            action={
+              <Link
+                href={`/rent/new?lease=${latest.lease_id}&month=${period}&from=/dashboard`}
+                className="inline-flex items-center gap-1.5 rounded-md bg-[var(--button-primary)] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[var(--button-primary-fg)] hover:bg-[var(--button-primary-hover)]"
+              >
+                <Icon name="rent" className="h-4 w-4" />
+                Отбележи плащане
+              </Link>
+            }
+          />
         </div>
       </div>
 

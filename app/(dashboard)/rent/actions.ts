@@ -99,9 +99,12 @@ export async function recordPayment(
   if (error) return { error: error.message, values };
 
   revalidatePath("/rent");
+  revalidatePath("/dashboard");
   revalidatePath("/properties");
   revalidatePath("/tenants");
-  redirect("/rent");
+  // Back to where the form was opened from, out of a fixed list: the value
+  // arrives from the browser and must not be able to send anyone elsewhere.
+  redirect(text(formData, "return_to") === "/dashboard" ? "/dashboard" : "/rent");
 }
 
 export async function deletePayment(id: string) {
@@ -118,6 +121,7 @@ export async function deletePayment(id: string) {
   }
 
   revalidatePath("/rent");
+  revalidatePath("/dashboard");
   revalidatePath("/properties");
   revalidatePath("/tenants");
   redirect("/rent");

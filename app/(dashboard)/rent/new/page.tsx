@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { requireOrganization } from "@/lib/auth";
-import type { LedgerRow } from "@/lib/ledger";
-import { formatMoney } from "@/lib/money";
+import { monthName, shiftMonth, thisMonth, type LedgerRow } from "@/lib/ledger";
+import { amountToPay } from "@/lib/statement";
 import { tenantName } from "@/lib/types";
 import { recordPayment } from "../actions";
-import { PaymentForm } from "../payment-form";
+import { PaymentForm, type DueInfo, type MonthChoice } from "../payment-form";
 
 type LeaseOption = {
   id: string;
@@ -13,10 +13,21 @@ type LeaseOption = {
   tenant: { first_name: string; last_name: string } | null;
 };
 
+// How far back the month list reaches. The recent months sit at the top of it;
+// older ones are a scroll away for a payment entered late.
+const MONTHS_BACK = 24;
+
+// Where a saved payment may send the landlord back to. A fixed list rather than
+// whatever the link says, so the parameter cannot be used to redirect elsewhere.
+const RETURN_PATHS = ["/rent", "/dashboard"];
+
 export default async function RecordPaymentPage({ searchParams }: PageProps<"/rent/new">) {
-  const { lease, month, kind } = await searchParams;
+  const { lease, month, kind, from } = await searchParams;
   const leaseId = typeof lease === "string" ? lease : "";
-  const periodMonth = typeof month === "string" ? month : "";
+  const current = thisMonth();
+  const periodMonth =
+    typeof month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : current;
+  const returnTo = typeof from === "string" && RETURN_PATHS.includes(from) ? from : "/rent";
 
   const { supabase, organizationId } = await requireOrganization();
 
@@ -37,80 +48,71 @@ export default async function RecordPaymentPage({ searchParams }: PageProps<"/re
     split: row.split_rent_and_bills,
   }));
 
-  // When a month is known, show what the ledger says is owed before it is paid.
-  let due: {
-    charges: string;
-    rent: string;
-    bills: string;
-    expenses: string;
-    balanceBefore: string;
-    currency: string;
-    split?: boolean;
-    billsAndExpenses?: string;
-    rentBalanceBefore?: string;
-    billsBalanceBefore?: string;
-  } | undefined;
-  let existingPaid = "";
-  let split: { rentBalance: string; billsBalance: string; kind: string } | undefined;
+  // Next month first, then this one and back. A month asked for in the link
+  // that falls outside the list - an old payment being corrected - is added.
+  const newest = shiftMonth(current, 1);
+  const values = Array.from({ length: MONTHS_BACK + 2 }, (_, i) => shiftMonth(newest, -i));
+  if (!values.includes(periodMonth)) values.push(periodMonth);
+  values.sort().reverse();
+  const months: MonthChoice[] = values.map((value) => ({
+    value,
+    label:
+      monthName(value) +
+      (value === current ? " · текущ" : value === newest ? " · следващ" : ""),
+  }));
 
-  if (leaseId && /^\d{4}-\d{2}$/.test(periodMonth)) {
-    const { data: ledger } = await supabase
-      .from("lease_monthly_ledger")
-      .select(
-        "month, currency, rent_due::text, bills_due::text, expenses_due::text, charges::text, charges_due::text, due_date, is_due, paid::text, paid_rent::text, paid_bills::text, rent_balance::text, bills_balance::text, split_rent_and_bills, balance::text",
-      )
-      .eq("organization_id", organizationId)
-      .eq("lease_id", leaseId)
-      .lte("month", `${periodMonth}-01`)
-      .order("month", { ascending: false })
-      .limit(2);
+  // What every lease owes in every month of the list, worked out here so that
+  // changing the property or the month in the form updates the figure at once.
+  // One month further back than the list, for the balance carried into it.
+  const { data: ledgerData, error: ledgerError } = await supabase
+    .from("lease_monthly_ledger")
+    .select(
+      "lease_id, month, currency, rent_due::text, bills_due::text, expenses_due::text, charges::text, bills_and_expenses_due::text, due_date, is_due, paid::text, paid_rent::text, paid_bills::text, balance::text, rent_balance::text, bills_balance::text, split_rent_and_bills",
+    )
+    .eq("organization_id", organizationId)
+    .gte("month", `${shiftMonth(values[values.length - 1], -1)}-01`)
+    .lte("month", `${values[0]}-01`)
+    .order("month");
 
-    const rows = (ledger ?? []) as unknown as LedgerRow[];
-    const current = rows.find((row) => row.month.slice(0, 7) === periodMonth);
-    const previous = rows.find((row) => row.month.slice(0, 7) !== periodMonth);
+  if (ledgerError) throw new Error(`Не мога да заредя дължимото: ${ledgerError.message}`);
 
-    if (current) {
-      existingPaid = current.paid;
+  const due: Record<string, DueInfo> = {};
+  const previous = new Map<string, LedgerRow>();
+  for (const row of (ledgerData ?? []) as unknown as LedgerRow[]) {
+    const before = previous.get(row.lease_id);
+    const balanceBefore = before?.balance ?? "0.00";
+    const rentBalanceBefore = before?.rent_balance ?? "0.00";
+    const billsBalanceBefore = before?.bills_balance ?? "0.00";
 
-      if (current.split_rent_and_bills) {
-        const chosen = kind === "bills" ? "bills" : kind === "rent" ? "rent" : "";
-        // Editing an existing payment of that kind starts from its amount.
-        existingPaid = chosen === "bills" ? current.paid_bills : chosen === "rent" ? current.paid_rent : "";
-        // Balances carried in from the month before, so the landlord can see
-        // what each stream stands at while allocating.
-        split = {
-          rentBalance: formatMoney(
-            (previous?.rent_balance ?? "0.00").replace("-", ""),
-            current.currency,
-          ) + (previous?.rent_balance?.startsWith("-") ? " дълг" : " кредит"),
-          billsBalance: formatMoney(
-            (previous?.bills_balance ?? "0.00").replace("-", ""),
-            current.currency,
-          ) + (previous?.bills_balance?.startsWith("-") ? " дълг" : " кредит"),
-          kind: chosen,
-        };
-      } else {
-        existingPaid = current.paid;
-      }
-      due = {
-        charges: current.charges,
-        rent: current.rent_due,
-        bills: current.bills_due,
-        expenses: current.expenses_due,
-        balanceBefore: previous?.balance ?? "0.00",
-        currency: current.currency,
-        split: current.split_rent_and_bills,
-        billsAndExpenses: current.bills_and_expenses_due,
-        rentBalanceBefore: previous?.rent_balance ?? "0.00",
-        billsBalanceBefore: previous?.bills_balance ?? "0.00",
-      };
-    }
+    due[`${row.lease_id}|${row.month.slice(0, 7)}`] = {
+      currency: row.currency,
+      split: row.split_rent_and_bills,
+      rent: row.rent_due,
+      bills: row.bills_due,
+      expenses: row.expenses_due,
+      charges: row.charges,
+      billsAndExpenses: row.bills_and_expenses_due,
+      balanceBefore,
+      rentBalanceBefore,
+      billsBalanceBefore,
+      // The same figure the tenant's statement asks for: this month's charges
+      // plus whatever was carried in, never below zero.
+      toPay: amountToPay(row.charges, balanceBefore),
+      rentToPay: amountToPay(row.rent_due, rentBalanceBefore),
+      billsToPay: amountToPay(row.bills_and_expenses_due, billsBalanceBefore),
+      paid: row.paid,
+      paidRent: row.paid_rent,
+      paidBills: row.paid_bills,
+      isDue: row.is_due,
+      dueDate: row.due_date,
+    };
+    previous.set(row.lease_id, row);
   }
 
   return (
     <div>
-      <Link href="/rent" className="text-sm text-neutral-500 hover:text-neutral-900">
-        &larr; Плащания
+      <Link href={returnTo} className="text-sm text-neutral-500 hover:text-neutral-900">
+        &larr; {returnTo === "/dashboard" ? "Табло" : "Плащания"}
       </Link>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">Отбележи плащане</h1>
 
@@ -128,16 +130,15 @@ export default async function RecordPaymentPage({ searchParams }: PageProps<"/re
         <PaymentForm
           action={recordPayment}
           leases={leases}
-          defaults={{
-            lease_id: leaseId,
-            period_month: periodMonth,
-            paid_amount: existingPaid || undefined,
-            kind: typeof kind === "string" ? kind : undefined,
-          }}
+          months={months}
           due={due}
-          split={split}
+          defaults={{
+            lease_id: leases.some((option) => option.value === leaseId) ? leaseId : "",
+            period_month: periodMonth,
+            kind: kind === "rent" || kind === "bills" ? kind : "",
+          }}
+          returnTo={returnTo}
           submitLabel="Запази плащането"
-          cancelHref="/rent"
         />
       )}
     </div>
