@@ -27,7 +27,7 @@ export default async function EditPropertyPage({
     <div>
       <Link
         href={`/properties/${property.id}`}
-        className="text-sm text-neutral-500 hover:text-neutral-900"
+        className="-my-2 inline-flex min-h-9 items-center py-2 text-sm text-neutral-500 hover:text-neutral-900"
       >
         &larr; {property.name}
       </Link>

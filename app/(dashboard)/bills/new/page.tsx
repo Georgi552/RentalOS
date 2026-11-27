@@ -57,7 +57,7 @@ export default async function NewBillPage({ searchParams }: PageProps<"/bills/ne
 
   return (
     <div>
-      <Link href="/bills" className="text-sm text-neutral-500 hover:text-neutral-900">
+      <Link href="/bills" className="-my-2 inline-flex min-h-9 items-center py-2 text-sm text-neutral-500 hover:text-neutral-900">
         &larr; Сметки
       </Link>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">Добави сметка</h1>

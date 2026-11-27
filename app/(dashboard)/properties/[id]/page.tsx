@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
+import { LedgerActions, LedgerBalance, LedgerCards } from "@/components/ledger-rows";
 import { PrintButton } from "@/components/print-button";
 import { requireOrganization } from "@/lib/auth";
 import { LEASE_STATUS_LABELS, label } from "@/lib/labels";
@@ -107,7 +108,7 @@ export default async function PropertyPage({
 
   return (
     <div>
-      <Link href="/properties" className="text-sm text-neutral-500 hover:text-neutral-900">
+      <Link href="/properties" className="-my-2 inline-flex min-h-9 items-center py-2 text-sm text-neutral-500 hover:text-neutral-900">
         &larr; Имоти
       </Link>
 
@@ -116,7 +117,7 @@ export default async function PropertyPage({
         <div className="no-print flex items-center gap-4">
           <Link
             href={`/properties/${property.id}/edit`}
-            className="text-sm font-medium text-neutral-900 hover:underline"
+            className="-my-2 inline-flex min-h-9 items-center py-2 text-sm font-medium text-neutral-900 hover:underline"
           >
             Редактирай
           </Link>
@@ -187,7 +188,9 @@ export default async function PropertyPage({
           Няма начисления. Създай активен договор и месеците се появяват сами.
         </p>
       ) : (
-        <div className="mt-3 overflow-x-auto rounded-lg border border-neutral-200">
+        <>
+        <LedgerCards rows={ledger} showProperty={false} />
+        <div className="mt-3 hidden overflow-x-auto rounded-lg border border-neutral-200 md:block print:block">
           <table className="w-full text-sm">
             <thead className="border-b border-neutral-200 text-left text-xs text-neutral-500">
               <tr>
@@ -253,45 +256,19 @@ export default async function PropertyPage({
                       </td>
                     </>
                   ) : (
-                    <td
-                      className={`px-4 py-2 text-right font-medium whitespace-nowrap ${balanceTone(row.balance)}`}
-                    >
-                      {formatMoney(row.balance.replace("-", ""), row.currency)}
-                      <span className="block text-xs font-normal">{balanceNote(row.balance)}</span>
+                    <td className="px-4 py-2 text-right whitespace-nowrap">
+                      <LedgerBalance row={row} />
                     </td>
                   )}
                   <td className="no-print px-4 py-2 text-right whitespace-nowrap">
-                    {row.split_rent_and_bills ? (
-                      // Two balances, so two entry points: one link would leave the
-                      // landlord guessing which stream they were about to touch.
-                      <span className="flex justify-end gap-3">
-                        <Link
-                          href={`/rent/new?lease=${row.lease_id}&month=${monthLabel(row.month)}&kind=rent`}
-                          className="text-sm font-medium text-neutral-900 hover:underline"
-                        >
-                          Наем
-                        </Link>
-                        <Link
-                          href={`/rent/new?lease=${row.lease_id}&month=${monthLabel(row.month)}&kind=bills`}
-                          className="text-sm font-medium text-neutral-900 hover:underline"
-                        >
-                          Сметки
-                        </Link>
-                      </span>
-                    ) : (
-                      <Link
-                        href={`/rent/new?lease=${row.lease_id}&month=${monthLabel(row.month)}`}
-                        className="text-sm font-medium text-neutral-900 hover:underline"
-                      >
-                        {row.payment_id ? "Промени" : "Отбележи"}
-                      </Link>
-                    )}
+                    <LedgerActions row={row} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       <div className="mt-8 flex items-baseline justify-between">
@@ -325,7 +302,34 @@ export default async function PropertyPage({
           .
         </p>
       ) : (
-        <div className="mt-3 overflow-x-auto rounded-lg border border-neutral-200">
+        <>
+        {/* On a phone a month is a card: the table's last columns, the net
+            among them, sat off the right edge. */}
+        <ul className="mt-3 divide-y divide-neutral-200 rounded-lg border border-neutral-200 md:hidden print:hidden">
+          {financials.map((row) => (
+            <li key={`${row.month}-${row.currency}`} className="px-4 py-3">
+              <div className="flex items-baseline gap-3">
+                <span className="text-sm font-medium tabular-nums">{row.month.slice(0, 7)}</span>
+                <span className="ml-auto text-sm font-semibold tabular-nums">
+                  нето {formatMoney(row.net, row.currency)}
+                </span>
+              </div>
+              <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-4 text-xs text-neutral-500 tabular-nums">
+                <dt>Получен наем</dt>
+                <dd className="text-right">{formatMoney(row.rent_paid, row.currency)}</dd>
+                <dt>Сметки{row.bills_total !== row.bills_we_pay ? " (плащаме)" : ""}</dt>
+                <dd className="text-right">
+                  {formatMoney(row.bills_total, row.currency)}
+                  {row.bills_total !== row.bills_we_pay &&
+                    ` (${formatMoney(row.bills_we_pay, row.currency)})`}
+                </dd>
+                <dt>Разходи</dt>
+                <dd className="text-right">{formatMoney(row.expenses_total, row.currency)}</dd>
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 hidden overflow-x-auto rounded-lg border border-neutral-200 md:block print:block">
           <table className="w-full text-sm">
             <thead className="border-b border-neutral-200 text-left text-xs text-neutral-500">
               <tr>
@@ -362,6 +366,7 @@ export default async function PropertyPage({
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {leases.length > 0 && (

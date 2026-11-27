@@ -72,7 +72,7 @@ export default async function LeasePage({
 
   return (
     <div>
-      <Link href="/leases" className="text-sm text-neutral-500 hover:text-neutral-900">
+      <Link href="/leases" className="-my-2 inline-flex min-h-9 items-center py-2 text-sm text-neutral-500 hover:text-neutral-900">
         &larr; Договори
       </Link>
 
@@ -86,7 +86,7 @@ export default async function LeasePage({
         <div className="flex items-center gap-4">
           <Link
             href={`/leases/${lease.id}/edit`}
-            className="text-sm font-medium text-neutral-900 hover:underline"
+            className="-my-2 inline-flex min-h-9 items-center py-2 text-sm font-medium text-neutral-900 hover:underline"
           >
             Редактирай
           </Link>

@@ -32,7 +32,7 @@ export default async function StatementPage({
   return (
     <div className="max-w-2xl">
       <div className="no-print">
-        <Link href="/dashboard" className="text-sm text-neutral-500 hover:text-neutral-900">
+        <Link href="/dashboard" className="-my-2 inline-flex min-h-9 items-center py-2 text-sm text-neutral-500 hover:text-neutral-900">
           &larr; Табло
         </Link>
 

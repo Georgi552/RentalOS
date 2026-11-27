@@ -36,7 +36,7 @@ export default async function EditLeasePage({ params }: PageProps<"/leases/[id]/
 
   return (
     <div>
-      <Link href={`/leases/${lease.id}`} className="text-sm text-neutral-500 hover:text-neutral-900">
+      <Link href={`/leases/${lease.id}`} className="-my-2 inline-flex min-h-9 items-center py-2 text-sm text-neutral-500 hover:text-neutral-900">
         &larr; Договор
       </Link>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">Редакция на договор</h1>

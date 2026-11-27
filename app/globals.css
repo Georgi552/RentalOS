@@ -127,6 +127,15 @@ textarea {
   color: var(--foreground);
 }
 
+/* A checkbox or radio sits beside a label that can run to three lines. In a flex
+   row it would be squeezed to a dot on a phone, so it keeps its own size. */
+input[type="checkbox"],
+input[type="radio"] {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+
 input::placeholder,
 textarea::placeholder {
   color: var(--muted);
@@ -249,6 +258,15 @@ input::file-selector-button {
 }
 
 @media (max-width: 640px) {
+  /* Safari on iPhone zooms into any field under 16px when it is tapped, and
+     leaves the page zoomed. Plain CSS outranks Tailwind's layered utilities,
+     so this wins over text-sm. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
   .grid.grid-cols-2 {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -261,6 +279,28 @@ input::file-selector-button {
 
   .flex.items-center.justify-between > .ml-4 {
     margin-left: 0;
+  }
+
+  /* A row in a list is a name and an amount, and reads best side by side even
+     on a phone. Stacked by the rule above, the amount and its note landed under
+     the name with their own right alignment, which looked like a misprint. */
+  li > .flex.items-center.justify-between,
+  li.flex.items-center.justify-between {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  li > .flex.items-center.justify-between > :first-child,
+  li.flex.items-center.justify-between > :first-child {
+    min-width: 0;
+  }
+
+  li > .flex.items-center.justify-between > :last-child:not(:first-child),
+  li.flex.items-center.justify-between > :last-child:not(:first-child) {
+    flex-shrink: 0;
+    max-width: 40%;
+    text-align: right;
+    overflow-wrap: anywhere;
   }
 
   dl > .flex.gap-4.py-2 {

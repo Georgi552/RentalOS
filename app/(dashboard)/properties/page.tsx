@@ -47,7 +47,11 @@ export default async function PropertiesPage() {
                     {[property.address, property.city].filter(Boolean).join(", ")}
                   </span>
                 </span>
-                <span className="text-sm text-neutral-400">{property.country}</span>
+                {/* Almost every property is in Bulgaria, and a column of "BG"
+                    said nothing. The country shows only when it is not. */}
+                {property.country !== "BG" && (
+                  <span className="text-sm text-neutral-400">{property.country}</span>
+                )}
               </Link>
             </li>
           ))}

@@ -24,6 +24,7 @@ export function UploadForm({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fileName, setFileName] = useState("");
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,13 +111,26 @@ export function UploadForm({
         <span className="text-sm font-medium">
           Файл <span className="text-red-600">*</span>
         </span>
+        {/* The browser's own picker says "Choose file / No file chosen" in the
+            browser's language, whatever the page is in. The real input stays
+            underneath, visually hidden but focusable, so the form still reads
+            it and still refuses to submit without one. */}
         <input
           type="file"
           name="file"
           accept=".pdf,image/jpeg,image/png,image/webp"
           required
-          className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-neutral-900 file:px-3 file:py-1 file:text-white"
+          onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name ?? "")}
+          className="peer sr-only"
         />
+        <span className="mt-1 flex min-h-11 items-center gap-3 rounded-md border border-neutral-300 px-2 py-1.5 peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--focus-ring)]">
+          <span className="shrink-0 rounded bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white">
+            Избери файл
+          </span>
+          <span className={`min-w-0 truncate text-sm ${fileName ? "" : "text-neutral-500"}`}>
+            {fileName || "Няма избран файл"}
+          </span>
+        </span>
         <span className="mt-1 block text-xs text-neutral-500">
           PDF или снимка, до 10 MB. PDF фактура се прочита автоматично.
         </span>

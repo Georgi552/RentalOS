@@ -64,7 +64,7 @@ export default async function PortalLayout({
             <form action={signOut} className="ml-auto sm:ml-0">
               <button
                 type="submit"
-                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-[var(--sidebar-fg)] hover:bg-white/10 hover:text-white"
+                className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-[var(--sidebar-fg)] hover:bg-white/10 hover:text-white"
               >
                 <Icon name="logout" className="h-4 w-4" />
                 Изход

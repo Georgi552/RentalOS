@@ -111,7 +111,7 @@ export default async function RecordPaymentPage({ searchParams }: PageProps<"/re
 
   return (
     <div>
-      <Link href={returnTo} className="text-sm text-neutral-500 hover:text-neutral-900">
+      <Link href={returnTo} className="-my-2 inline-flex min-h-9 items-center py-2 text-sm text-neutral-500 hover:text-neutral-900">
         &larr; {returnTo === "/dashboard" ? "Табло" : "Плащания"}
       </Link>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">Отбележи плащане</h1>

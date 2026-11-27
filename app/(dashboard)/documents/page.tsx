@@ -58,8 +58,12 @@ export default async function DocumentsPage({
       ) : (
         <ul className="mt-6 divide-y divide-neutral-200 rounded-lg border border-neutral-200">
           {documents.map((document) => (
-            <li key={document.id} className="flex items-center justify-between px-4 py-3">
-              <span className="min-w-0">
+            <li
+              key={document.id}
+              className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
+            >
+              {/* w-full so the name truncates in the phone's column layout too. */}
+              <span className="w-full min-w-0 sm:flex-1">
                 <span className="block truncate text-sm font-medium">{document.filename}</span>
                 <span className="block text-sm text-neutral-500">
                   {document.property?.name ?? "Без имот"}
@@ -69,11 +73,11 @@ export default async function DocumentsPage({
                   {label(PROCESSING_STATUS_LABELS, document.processing_status)}
                 </span>
               </span>
-              <span className="ml-4 flex shrink-0 items-center gap-4">
+              <span className="flex shrink-0 flex-wrap items-center gap-2">
                 {document.mime_type === "application/pdf" && (
                   <Link
                     href={`/bills/new?document=${document.id}`}
-                    className="text-sm font-medium text-neutral-900 hover:underline"
+                    className={actionClass}
                   >
                     Създай сметка
                   </Link>
@@ -82,11 +86,14 @@ export default async function DocumentsPage({
                   href={`/documents/${document.id}/download`}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-sm font-medium text-neutral-900 hover:underline"
+                  className={actionClass}
                 >
                   Отвори
                 </a>
+                {/* Pushed away from "Отвори" so a thumb aimed at one does not hit
+                    the other. */}
                 <ConfirmDeleteButton
+                  className="ml-auto sm:ml-2"
                   action={deleteDocument.bind(null, document.id)}
                   confirmMessage={`Да изтрия ли „${document.filename}“? Файлът се маха окончателно.`}
                 />
@@ -98,3 +105,6 @@ export default async function DocumentsPage({
     </div>
   );
 }
+
+const actionClass =
+  "inline-flex min-h-9 items-center rounded-md border border-neutral-300 px-3 text-sm font-medium text-neutral-900 hover:bg-neutral-50";

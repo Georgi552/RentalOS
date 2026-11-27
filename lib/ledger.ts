@@ -70,6 +70,12 @@ export function monthName(month: string) {
   return `${MONTH_NAMES[Number(index) - 1]} ${year}`;
 }
 
+// "2026-11" as "ное": for a chart axis on a phone, where six full dates do not
+// fit side by side.
+export function shortMonthName(month: string) {
+  return MONTH_NAMES[Number(month.split("-")[1]) - 1].slice(0, 3).toLowerCase();
+}
+
 // "2026-11" moved by a number of months, without a Date's time zone in the way.
 export function shiftMonth(month: string, by: number) {
   const [year, index] = month.split("-").map(Number);

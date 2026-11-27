@@ -1,5 +1,5 @@
 import { Icon, type IconName } from "@/components/icons";
-import { balanceTone, currentMonth, isCredit, isDebt } from "@/lib/ledger";
+import { balanceTone, currentMonth, isCredit, isDebt, shortMonthName } from "@/lib/ledger";
 import { addMoney, formatMoney } from "@/lib/money";
 import { compareMoney } from "@/lib/types";
 
@@ -196,7 +196,7 @@ export function MonthSummary({
           <span className="font-medium text-neutral-700">
             {formatMoney(latest.charges, latest.currency)}
           </span>{" "}
-          с падеж {latest.due_date}
+          с падеж <span className="whitespace-nowrap">{latest.due_date}</span>
         </p>
       )}
     </div>
@@ -269,6 +269,49 @@ function Cell({ column, month }: { column: Column; month: ChartMonth }) {
   return <>{formatMoney(raw, month.currency)}</>;
 }
 
+// The same months on a phone, one card each. A table of ten columns in a
+// 340px card showed three of them and cut the fourth mid-figure, with nothing
+// to say there was more to the right. A card lists only what is not zero, so a
+// month without heating does not carry a line of €0.00.
+function MonthCards({ months, columns }: { months: ChartMonth[]; columns: Column[] }) {
+  const highlight = columns.find((column) => column.highlight);
+  const rest = columns.filter((column) => !column.highlight);
+
+  return (
+    <div className="space-y-2 sm:hidden print:hidden">
+      {[...months].reverse().map((month) => (
+        <div key={month.month} className="rounded-lg border border-neutral-200 px-3 py-2.5">
+          <div className="flex items-baseline gap-2">
+            <span className="text-sm font-semibold tabular-nums">{month.month.slice(0, 7)}</span>
+            {!month.is_due && (
+              <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-500">
+                предстои
+              </span>
+            )}
+            {highlight && (
+              <span className="ml-auto text-base font-bold tabular-nums text-[var(--accent-fg)]">
+                {formatMoney(highlight.value(month), month.currency)}
+              </span>
+            )}
+          </div>
+          <dl className="mt-1.5 grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-sm tabular-nums">
+            {rest
+              .filter((column) => column.paid || column.balance || !isZero(column.value(month)))
+              .map((column) => (
+                <div key={column.label} className="contents">
+                  <dt className="text-neutral-500">{column.label}</dt>
+                  <dd className="text-right">
+                    <Cell column={column} month={month} />
+                  </dd>
+                </div>
+              ))}
+          </dl>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function MonthTable({
   months,
   columns,
@@ -285,7 +328,8 @@ function MonthTable({
   return (
     <div>
       {title && <h3 className="mb-2 px-1 text-sm font-semibold">{title}</h3>}
-      <div className="overflow-x-auto">
+      <MonthCards months={months} columns={shown} />
+      <div className="hidden overflow-x-auto sm:block print:block">
         <table className="w-full text-sm tabular-nums">
           <thead>
             <tr className="text-neutral-500">
@@ -475,9 +519,12 @@ function MonthAxis({ months }: { months: ChartMonth[] }) {
       {months.map((month) => (
         <span
           key={month.month}
-          className="flex-1 text-center text-[10px] whitespace-nowrap text-[var(--chart-label)] tabular-nums sm:text-xs"
+          className="flex-1 text-center text-[11px] whitespace-nowrap text-[var(--chart-label)] tabular-nums sm:text-xs"
         >
-          {month.month.slice(0, 7)}
+          {/* Six "2026-06" labels do not fit side by side on a phone; "юни"
+              does. */}
+          <span className="sm:hidden">{shortMonthName(month.month)}</span>
+          <span className="hidden sm:inline">{month.month.slice(0, 7)}</span>
         </span>
       ))}
     </div>

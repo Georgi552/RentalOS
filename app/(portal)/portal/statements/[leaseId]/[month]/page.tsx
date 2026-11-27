@@ -24,7 +24,7 @@ export default async function PortalStatementPage({
   return (
     <div className="max-w-2xl">
       <div className="no-print">
-        <Link href="/portal" className="text-sm text-neutral-500 hover:text-neutral-900">
+        <Link href="/portal" className="-my-2 inline-flex min-h-9 items-center py-2 text-sm text-neutral-500 hover:text-neutral-900">
           &larr; Справка
         </Link>
       </div>

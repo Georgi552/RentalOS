@@ -133,7 +133,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
 
   return (
     <div>
-      <Link href="/bills" className="text-sm text-neutral-500 hover:text-neutral-900">
+      <Link href="/bills" className="-my-2 inline-flex min-h-9 items-center py-2 text-sm text-neutral-500 hover:text-neutral-900">
         &larr; Сметки
       </Link>
 
@@ -151,7 +151,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
         <div className="flex items-center gap-4">
           <Link
             href={`/bills/${bill.id}/edit`}
-            className="text-sm font-medium text-neutral-900 hover:underline"
+            className="-my-2 inline-flex min-h-9 items-center py-2 text-sm font-medium text-neutral-900 hover:underline"
           >
             Редактирай
           </Link>

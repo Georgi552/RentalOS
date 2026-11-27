@@ -17,7 +17,7 @@ export default async function NewLeasePage() {
 
   return (
     <div>
-      <Link href="/leases" className="text-sm text-neutral-500 hover:text-neutral-900">
+      <Link href="/leases" className="-my-2 inline-flex min-h-9 items-center py-2 text-sm text-neutral-500 hover:text-neutral-900">
         &larr; Договори
       </Link>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">Добави договор</h1>

@@ -1,7 +1,7 @@
 import { signOut } from "../(auth)/actions";
 import { Logo } from "@/components/brand";
 import { Icon } from "@/components/icons";
-import { SidebarNav, TabNav, type NavItem } from "@/components/nav";
+import { MenuNav, SidebarNav, type NavItem } from "@/components/nav";
 import { requireOrganization } from "@/lib/auth";
 
 const navItems: NavItem[] = [
@@ -66,17 +66,16 @@ export default async function DashboardLayout({
             <form action={signOut} className="ml-auto">
               <button
                 type="submit"
-                aria-label="Изход"
                 title={user.email ?? undefined}
-                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-[var(--sidebar-fg)] hover:bg-white/10 hover:text-white"
+                className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-[var(--sidebar-fg)] hover:bg-white/10 hover:text-white"
               >
                 <Icon name="logout" className="h-4 w-4" />
-                <span className="hidden sm:inline">Изход</span>
+                Изход
               </button>
             </form>
           </div>
           <div className="mt-3">
-            <TabNav items={navItems} />
+            <MenuNav items={navItems} />
           </div>
         </header>
 

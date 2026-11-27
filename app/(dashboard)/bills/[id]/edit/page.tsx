@@ -33,7 +33,7 @@ export default async function EditBillPage({ params }: PageProps<"/bills/[id]/ed
 
   return (
     <div>
-      <Link href={`/bills/${id}`} className="text-sm text-neutral-500 hover:text-neutral-900">
+      <Link href={`/bills/${id}`} className="-my-2 inline-flex min-h-9 items-center py-2 text-sm text-neutral-500 hover:text-neutral-900">
         &larr; Сметка
       </Link>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">Редакция на сметка</h1>

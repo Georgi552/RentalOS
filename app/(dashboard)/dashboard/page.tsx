@@ -65,7 +65,7 @@ function LeaseSection({ months }: { months: LedgerCardRow[] }) {
   const latest = months[months.length - 1];
   const period = currentMonth(months).month.slice(0, 7);
   const linkClass =
-    "inline-flex items-center gap-1.5 text-sm font-medium text-neutral-900 hover:underline";
+    "inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-neutral-900 hover:underline";
 
   return (
     <section className="property-card space-y-6 border-t border-neutral-200 pt-8 first:border-t-0 first:pt-0">
@@ -91,7 +91,7 @@ function LeaseSection({ months }: { months: LedgerCardRow[] }) {
             )}
           </p>
 
-          <div className="no-print mt-3 flex flex-wrap gap-x-4 gap-y-1.5 2xl:flex-col 2xl:items-start">
+          <div className="no-print mt-2 flex flex-wrap gap-x-4 2xl:flex-col 2xl:items-start">
             <Link href={`/statements/${latest.lease_id}/${period}`} className={linkClass}>
               <Icon name="statement" className="h-4 w-4 shrink-0" />
               <span>

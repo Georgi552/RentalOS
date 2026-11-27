@@ -89,9 +89,9 @@ function StatementLink({ months }: { months: LedgerCardRow[] }) {
   return (
     <Link
       href={`/portal/statements/${current.lease_id}/${period}`}
-      className="no-print mt-3 inline-flex items-start gap-1.5 text-sm font-medium text-neutral-900 hover:underline"
+      className="no-print mt-2 inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-neutral-900 hover:underline"
     >
-      <Icon name="statement" className="mt-0.5 h-4 w-4 shrink-0" />
+      <Icon name="statement" className="h-4 w-4 shrink-0" />
       <span>
         Подробна справка за <span className="whitespace-nowrap">{period} &rarr;</span>
       </span>

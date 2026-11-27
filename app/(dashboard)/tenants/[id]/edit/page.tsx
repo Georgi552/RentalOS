@@ -25,7 +25,7 @@ export default async function EditTenantPage({ params }: PageProps<"/tenants/[id
     <div>
       <Link
         href={`/tenants/${tenant.id}`}
-        className="text-sm text-neutral-500 hover:text-neutral-900"
+        className="-my-2 inline-flex min-h-9 items-center py-2 text-sm text-neutral-500 hover:text-neutral-900"
       >
         &larr; {tenantName(tenant)}
       </Link>
