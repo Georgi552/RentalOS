@@ -15,12 +15,12 @@ function isActive(pathname: string, href: string, exact?: boolean) {
 }
 
 // The vertical list in the sidebar, on a dark background.
-export function SidebarNav({ items }: { items: NavItem[] }) {
+export function SidebarNav({ items, exactRoot }: { items: NavItem[]; exactRoot?: string }) {
   const pathname = usePathname();
   return (
     <nav className="flex flex-col gap-0.5">
       {items.map((item) => {
-        const active = isActive(pathname, item.href);
+        const active = isActive(pathname, item.href, item.href === exactRoot);
         return (
           <Link
             key={item.href}

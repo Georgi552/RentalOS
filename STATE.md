@@ -182,9 +182,12 @@ it on before real users.
 money rules. Server actions, forms and the invoice parsers are verified by
 running them against the real project during development, not in CI.
 
-**The tenant portal has not been exercised by a real tenant yet.** The policies
-are covered by `npm test`, and the pages compile, but nobody has logged in as a
-tenant against the live project. Migration 0024 has to be applied first.
+**The tenant portal is in use, but its pages have no tests.** Two tenants have
+accounts and have signed in against the live project (last on 27.11.2026). The
+policies are covered by `npm test`; the pages themselves are checked by running
+them. The portal's report and invoice pages have their own layout
+(`components/tenant-report.tsx`, `components/tenant-invoices.tsx`) but read the
+same views as the landlord's dashboard, so the figures cannot differ.
 
 ## Things that will bite
 

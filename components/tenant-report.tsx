@@ -1,0 +1,493 @@
+import { Icon, type IconName } from "@/components/icons";
+import { CHARGES_COLOR, PAID_COLOR, type ChartMonth } from "@/components/property-chart";
+import { balanceTone, currentMonth, isCredit, isDebt } from "@/lib/ledger";
+import { addMoney, formatMoney } from "@/lib/money";
+import { compareMoney } from "@/lib/types";
+
+// The tenant's report, drawn wider and plainer than the landlord's card: one
+// strip with this month's charges, a table of the months, and a chart.
+//
+// Every figure comes straight off lease_monthly_ledger. The only rules applied
+// here are the ones LeaseLedgerCard applies too - which month the balance
+// belongs to (currentMonth), that a split lease is read as two balances, and
+// that a month before its due date is "предстои" rather than a debt.
+
+const isZero = (value: string) => compareMoney(value, "0.00") === 0;
+const abs = (value: string) => value.replace("-", "");
+
+// What the chart leaves out and the table gathers into one column.
+const otherCharges = (month: ChartMonth) =>
+  addMoney(month.bills_internet, month.bills_other, month.expenses_due);
+
+type Part = { label: string; icon: IconName; value: (month: ChartMonth) => string };
+
+const RENT_PART: Part = { label: "Наем", icon: "properties", value: (m) => m.rent_due };
+
+const BILL_PARTS: Part[] = [
+  { label: "Ток", icon: "electricity", value: (m) => m.bills_electricity },
+  { label: "Вода", icon: "water", value: (m) => m.bills_water },
+  { label: "Топлофикация", icon: "heating", value: (m) => m.bills_heating },
+  { label: "Входна такса", icon: "building_fee", value: (m) => m.bills_building_fee },
+  { label: "Интернет", icon: "internet", value: (m) => m.bills_internet },
+  { label: "Друга сметка", icon: "other", value: (m) => m.bills_other },
+  { label: "Разходи", icon: "expenses", value: (m) => m.expenses_due },
+];
+
+function currencySymbol(currency: string) {
+  return currency === "BGN" ? "лв." : "€";
+}
+
+// ---------------------------------------------------------------------------
+// This month, in one strip
+
+function BalanceLine({ label, balance, currency }: { label?: string; balance: string; currency: string }) {
+  const prefix = label ? `${label}: ` : "";
+  if (isDebt(balance)) {
+    return (
+      <p className={`text-xs font-medium ${balanceTone(balance)}`}>
+        {prefix}остава {formatMoney(abs(balance), currency)}
+      </p>
+    );
+  }
+  if (isCredit(balance)) {
+    return (
+      <p className={`text-xs font-medium ${balanceTone(balance)}`}>
+        {prefix}надплатено {formatMoney(balance, currency)}
+      </p>
+    );
+  }
+  return <p className="text-xs text-[var(--accent-fg)] opacity-80">{prefix}платено изцяло</p>;
+}
+
+export function MonthSummary({ months }: { months: ChartMonth[] }) {
+  const current = currentMonth(months);
+  const latest = months[months.length - 1];
+  const currency = current.currency;
+
+  // Rent always, then only the bills this month actually carries.
+  const parts = [RENT_PART, ...BILL_PARTS.filter((part) => !isZero(part.value(current)))];
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-[var(--accent-border)] bg-[var(--surface)] shadow-sm">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-stretch">
+        <div className="col-span-2 flex items-center gap-3 px-5 py-4">
+          <span className="grid h-10 w-10 place-items-center rounded-lg bg-[var(--accent-surface)] text-[var(--accent-fg)]">
+            <Icon name="calendar" className="h-5 w-5" />
+          </span>
+          <span>
+            <span className="block text-xs text-neutral-500">Текущ месец</span>
+            <span className="block text-base font-semibold tabular-nums">
+              {current.month.slice(0, 7)}
+            </span>
+          </span>
+        </div>
+
+        {parts.map((part) => (
+          <div
+            key={part.label}
+            className="flex items-center gap-3 px-5 py-3 sm:border-l sm:border-[var(--border)] sm:py-4"
+          >
+            <Icon name={part.icon} className="h-5 w-5 shrink-0 text-neutral-500" />
+            <span>
+              <span className="block text-xs text-neutral-500">{part.label}</span>
+              <span className="block text-sm font-semibold tabular-nums">
+                {formatMoney(part.value(current), currency)}
+              </span>
+            </span>
+          </div>
+        ))}
+
+        <div className="col-span-2 bg-[var(--accent-surface)] px-6 py-4 sm:ml-auto sm:min-w-56">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--accent-fg)]">
+            <Icon name="sum" className="h-4 w-4" />
+            Обща сума
+          </p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums text-[var(--accent-fg)]">
+            {formatMoney(current.charges, currency)}
+          </p>
+          {current.split_rent_and_bills ? (
+            // Two agreements, two balances: one number would hide a rent credit
+            // sitting on top of an unpaid bill.
+            <div className="mt-1 space-y-0.5">
+              <BalanceLine label="Наем" balance={current.rent_balance} currency={currency} />
+              <BalanceLine label="Сметки" balance={current.bills_balance} currency={currency} />
+            </div>
+          ) : (
+            <div className="mt-1">
+              <BalanceLine balance={current.balance} currency={currency} />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {!latest.is_due && !isZero(latest.charges) && (
+        <p className="border-t border-neutral-200 px-5 py-2 text-xs text-neutral-500">
+          Следващ месец {latest.month.slice(0, 7)}:{" "}
+          <span className="font-medium text-neutral-700">
+            {formatMoney(latest.charges, latest.currency)}
+          </span>{" "}
+          с падеж {latest.due_date}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The months, as a table
+
+type Column = {
+  label: string;
+  value: (month: ChartMonth) => string;
+  // The figure the row is read by, set apart in its own tinted column.
+  highlight?: boolean;
+  // Left out when it is zero in every month shown: a tenant without district
+  // heating does not need a column of €0.00.
+  optional?: boolean;
+  paid?: boolean;
+  balance?: boolean;
+};
+
+const COMBINED_COLUMNS: Column[] = [
+  { label: "Месечна сума", value: (m) => m.charges, highlight: true },
+  { label: "Наем", value: (m) => m.rent_due },
+  { label: "Ток", value: (m) => m.bills_electricity, optional: true },
+  { label: "Вода", value: (m) => m.bills_water, optional: true },
+  { label: "Топлофикация", value: (m) => m.bills_heating, optional: true },
+  { label: "Входна такса", value: (m) => m.bills_building_fee, optional: true },
+  { label: "Друго", value: otherCharges, optional: true },
+  { label: "Платено", value: (m) => m.paid, paid: true },
+  { label: "Баланс", value: (m) => m.balance, balance: true },
+];
+
+// A split lease is read as two tables for the same reason the chart has two
+// panels: a single row invites adding the two balances together.
+const RENT_COLUMNS: Column[] = [
+  { label: "Наем", value: (m) => m.rent_due, highlight: true },
+  { label: "Платено", value: (m) => m.paid_rent, paid: true },
+  { label: "Баланс", value: (m) => m.rent_balance, balance: true },
+];
+
+const BILLS_COLUMNS: Column[] = [
+  { label: "Сметки", value: (m) => m.bills_and_expenses_due, highlight: true },
+  { label: "Ток", value: (m) => m.bills_electricity, optional: true },
+  { label: "Вода", value: (m) => m.bills_water, optional: true },
+  { label: "Топлофикация", value: (m) => m.bills_heating, optional: true },
+  { label: "Входна такса", value: (m) => m.bills_building_fee, optional: true },
+  { label: "Друго", value: otherCharges, optional: true },
+  { label: "Платено", value: (m) => m.paid_bills, paid: true },
+  { label: "Баланс", value: (m) => m.bills_balance, balance: true },
+];
+
+function Cell({ column, month }: { column: Column; month: ChartMonth }) {
+  const raw = column.value(month);
+
+  if (column.paid && !month.is_due && isZero(raw)) {
+    return <span className="text-neutral-400">&mdash;</span>;
+  }
+
+  if (column.balance) {
+    if (isZero(raw)) return <span className="text-neutral-500">{formatMoney("0.00", month.currency)}</span>;
+    return (
+      <span className={balanceTone(raw)}>
+        {formatMoney(abs(raw), month.currency)}
+        <span className="ml-1 text-xs">{isDebt(raw) ? "дълг" : "в повече"}</span>
+      </span>
+    );
+  }
+
+  return <>{formatMoney(raw, month.currency)}</>;
+}
+
+function MonthTable({
+  months,
+  columns,
+  title,
+}: {
+  months: ChartMonth[];
+  columns: Column[];
+  title?: string;
+}) {
+  const shown = columns.filter(
+    (column) => !column.optional || months.some((month) => !isZero(column.value(month))),
+  );
+
+  return (
+    <div>
+      {title && <h3 className="mb-2 px-1 text-sm font-semibold">{title}</h3>}
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm tabular-nums">
+          <thead>
+            <tr className="text-neutral-500">
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-foreground">
+                Месец
+              </th>
+              {shown.map((column) => (
+                <th
+                  key={column.label}
+                  className={`px-4 py-3 text-right font-medium whitespace-nowrap ${
+                    column.highlight
+                      ? "rounded-t-lg bg-[var(--accent-surface)] font-semibold text-[var(--accent-fg)]"
+                      : ""
+                  }`}
+                >
+                  {column.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {[...months].reverse().map((month, index, rows) => (
+              <tr
+                key={month.month}
+                className={index < rows.length - 1 ? "border-b border-neutral-200" : ""}
+              >
+                <td className="px-4 py-2.5 whitespace-nowrap">
+                  {month.month.slice(0, 7)}
+                  {!month.is_due && (
+                    <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-500">
+                      предстои
+                    </span>
+                  )}
+                </td>
+                {shown.map((column) => (
+                  <td
+                    key={column.label}
+                    className={`px-4 py-2.5 text-right whitespace-nowrap ${
+                      column.highlight
+                        ? `bg-[var(--accent-surface)] font-semibold ${index === rows.length - 1 ? "rounded-b-lg" : ""}`
+                        : ""
+                    }`}
+                  >
+                    <Cell column={column} month={month} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function MonthsTable({ months }: { months: ChartMonth[] }) {
+  return (
+    <section className="rounded-xl border border-neutral-200 bg-[var(--surface)] p-2 shadow-sm sm:p-3">
+      {months[0].split_rent_and_bills ? (
+        <div className="space-y-6">
+          <MonthTable months={months} columns={RENT_COLUMNS} title="Наем" />
+          <MonthTable months={months} columns={BILLS_COLUMNS} title="Сметки" />
+        </div>
+      ) : (
+        <MonthTable months={months} columns={COMBINED_COLUMNS} />
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The months, as a chart
+//
+// HTML rather than SVG so that it fills the width it is given while its text
+// stays at the size of the text around it; an SVG stretched to the page would
+// scale its labels along with it. Number() appears only to turn an amount into
+// a bar height.
+
+type Series = { key: keyof ChartMonth; label: string; color: string };
+
+// A scale of four or five round steps that starts at zero. A bar that does not
+// start at zero makes a 5% difference look like a doubling.
+function scale(peak: number) {
+  if (peak <= 0) return { max: 100, ticks: [0, 50, 100] };
+  const rough = peak / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].map((n) => n * magnitude).find((n) => n >= rough)!;
+  const max = Math.ceil(peak / step) * step;
+  const ticks: number[] = [];
+  for (let tick = 0; tick <= max + step / 2; tick += step) ticks.push(tick);
+  return { max, ticks };
+}
+
+function tickLabel(value: number) {
+  return value.toLocaleString("en-US").replace(/,/g, " ");
+}
+
+function BarPanel({
+  months,
+  series,
+  labelKey,
+  height,
+}: {
+  months: ChartMonth[];
+  series: Series[];
+  // The series whose amount is written above each month.
+  labelKey: keyof ChartMonth;
+  height: string;
+}) {
+  const peak = Math.max(...months.flatMap((m) => series.map((s) => Number(m[s.key]))), 0);
+  const { max, ticks } = scale(peak);
+  const pct = (value: string) => (Number(value) / max) * 100;
+
+  return (
+    // Room above the plot for the amount over the tallest bar.
+    <div className="pt-10">
+      <div className={`relative ml-12 ${height}`}>
+        {ticks.map((tick) => (
+          <div
+            key={tick}
+            className={`absolute inset-x-0 border-t ${tick === 0 ? "border-[var(--chart-grid-strong)]" : "border-[var(--chart-grid)]"}`}
+            style={{ bottom: `${(tick / max) * 100}%` }}
+          >
+            <span className="absolute -left-12 w-10 -translate-y-1/2 text-right text-[11px] text-[var(--chart-label-muted)] tabular-nums">
+              {tickLabel(tick)}
+            </span>
+          </div>
+        ))}
+
+        <div className="relative flex h-full items-end">
+          {months.map((month) => {
+            const labelled = month[labelKey] as string;
+            const title = [
+              month.month.slice(0, 7),
+              ...series.map((s) => `${s.label}: ${formatMoney(month[s.key] as string, month.currency)}`),
+              month.is_due ? null : `Още не е дължимо · падеж ${month.due_date}`,
+            ]
+              .filter(Boolean)
+              .join("\n");
+
+            return (
+              <div
+                key={month.month}
+                title={title}
+                className="relative flex h-full flex-1 items-end justify-center gap-1"
+              >
+                {series.map((s) => (
+                  <div
+                    key={s.key}
+                    className="relative w-[36%] max-w-16"
+                    style={{ height: `${pct(month[s.key] as string)}%` }}
+                  >
+                    <div
+                      className="h-full w-full rounded-t-md"
+                      style={{
+                        background: s.color,
+                        // Not yet due is drawn faint: the amount is real but is
+                        // not owed today. What was paid is never faint.
+                        opacity: month.is_due || String(s.key).startsWith("paid") ? 1 : 0.4,
+                      }}
+                    />
+                    {/* Over the bar it names, not over whichever bar is taller:
+                        a large payment must not lift the charge's label. */}
+                    {s.key === labelKey && !isZero(labelled) && (
+                      <span className="absolute bottom-full left-1/2 z-10 mb-2.5 hidden -translate-x-1/2 rounded-md border border-neutral-200 bg-[var(--surface)] px-2 py-1 text-xs font-semibold whitespace-nowrap shadow-sm tabular-nums md:block">
+                        {formatMoney(labelled, month.currency)}
+                        <span
+                          aria-hidden
+                          className="absolute top-full left-1/2 -mt-1 h-2 w-2 -translate-x-1/2 rotate-45 border-r border-b border-neutral-200 bg-[var(--surface)]"
+                        />
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MonthAxis({ months }: { months: ChartMonth[] }) {
+  return (
+    <div className="ml-12 flex pt-2">
+      {months.map((month) => (
+        <span
+          key={month.month}
+          className="flex-1 text-center text-[10px] whitespace-nowrap text-[var(--chart-label)] tabular-nums sm:text-xs"
+        >
+          {month.month.slice(0, 7)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Legend({ series }: { series: { label: string; color: string }[] }) {
+  return (
+    <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1">
+      {series.map((entry) => (
+        <span key={entry.label} className="flex items-center gap-2 text-sm text-neutral-600">
+          <span aria-hidden className="h-3 w-3 rounded-full" style={{ background: entry.color }} />
+          {entry.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function MonthsChart({ months, title }: { months: ChartMonth[]; title: string }) {
+  const symbol = currencySymbol(months[0].currency);
+  const split = months[0].split_rent_and_bills;
+
+  return (
+    <section className="rounded-xl border border-neutral-200 bg-[var(--surface)] px-4 py-5 shadow-sm sm:px-6">
+      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+
+      <figure
+        className="m-0 mt-3"
+        role="img"
+        aria-label={split ? "Наем и сметки по месеци" : "Задължение и платено по месеци"}
+      >
+        {split ? (
+          <div className="space-y-4">
+            {(
+              [
+                ["Наем", "rent_due", "paid_rent"],
+                ["Сметки", "bills_and_expenses_due", "paid_bills"],
+              ] as const
+            ).map(([label, due, paid]) => (
+              <div key={label}>
+                <p className="text-xs text-[var(--chart-label-muted)]">
+                  {label}, {symbol}
+                </p>
+                <BarPanel
+                  months={months}
+                  labelKey={due}
+                  height="h-40"
+                  series={[
+                    { key: due, label: `${label} дължимо`, color: CHARGES_COLOR },
+                    { key: paid, label: `${label} платено`, color: PAID_COLOR },
+                  ]}
+                />
+              </div>
+            ))}
+            <MonthAxis months={months} />
+          </div>
+        ) : (
+          <>
+            <p className="text-xs text-[var(--chart-label-muted)]">Сума, {symbol}</p>
+            <BarPanel
+              months={months}
+              labelKey="charges"
+              height="h-56"
+              series={[
+                { key: "charges", label: "Задължение", color: CHARGES_COLOR },
+                { key: "paid", label: "Платено", color: PAID_COLOR },
+              ]}
+            />
+            <MonthAxis months={months} />
+          </>
+        )}
+
+        <Legend
+          series={[
+            { label: split ? "Дължимо" : "Задължение (наем + сметки)", color: CHARGES_COLOR },
+            { label: "Платено", color: PAID_COLOR },
+          ]}
+        />
+      </figure>
+    </section>
+  );
+}

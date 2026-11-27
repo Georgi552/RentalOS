@@ -21,6 +21,10 @@
   --sidebar: #0b3129;
   --sidebar-fg: #d6eae0;
   --focus-ring: rgb(53 137 108 / 0.25);
+  /* The one figure a page wants read first: a month's total, an open month. */
+  --accent-surface: #e3f3ea;
+  --accent-border: #b9dcc9;
+  --accent-fg: #0e5a3f;
 }
 
 /*
@@ -81,6 +85,9 @@
     --chart-label-muted: #8fa39a;
     --sidebar: #061e18;
     --sidebar-fg: #c9d8d1;
+    --accent-surface: #143a2e;
+    --accent-border: #24523f;
+    --accent-fg: #b3e0c8;
   }
 }
 
@@ -217,6 +224,10 @@ input::file-selector-button {
 
   .text-green-800 {
     color: #bbf7d0;
+  }
+
+  .text-green-700 {
+    color: #86efac;
   }
 
   .bg-amber-50 {

@@ -3,8 +3,8 @@ import { addMoney, formatMoney } from "@/lib/money";
 
 // Categorical slots 1 and 6 of the validated order (blue, green).
 // Validated on this pair: CVD delta-E 26.5, normal-vision 29.0, both above 3:1.
-const CHARGES_COLOR = "#2a78d6";
-const PAID_COLOR = "#008300";
+export const CHARGES_COLOR = "#2a78d6";
+export const PAID_COLOR = "#008300";
 
 // A split lease gets four bars, but on two panels sharing the month axis
 // rather than one group. Advance rent is the reason the split exists, and a

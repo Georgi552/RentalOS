@@ -53,6 +53,12 @@ export function dueNote(row: { is_due: boolean; due_date: string }) {
   return row.is_due ? null : `предстои ${row.due_date}`;
 }
 
+// The month a balance belongs to: the last one that has actually fallen due.
+// A month still ahead of its due date is shown, but it is not what is owed.
+export function currentMonth<T extends { is_due: boolean }>(months: T[]): T {
+  return [...months].reverse().find((month) => month.is_due) ?? months[months.length - 1];
+}
+
 export function monthLabel(month: string) {
   return month.slice(0, 7);
 }

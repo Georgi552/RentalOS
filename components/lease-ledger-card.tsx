@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PropertyChart, PropertyChartTable, type ChartMonth } from "@/components/property-chart";
-import { balanceNote, balanceTone, dueNote } from "@/lib/ledger";
+import { balanceNote, balanceTone, currentMonth, dueNote } from "@/lib/ledger";
 import { formatMoney } from "@/lib/money";
 import { tenantName } from "@/lib/types";
 
@@ -31,8 +31,7 @@ export function LeaseLedgerCard({
   audience: "landlord" | "tenant";
 }) {
   const latest = months[months.length - 1];
-  // The balance belongs to the last month that has actually fallen due.
-  const current = [...months].reverse().find((month) => month.is_due) ?? latest;
+  const current = currentMonth(months);
   const period = latest.month.slice(0, 7);
 
   const statementHref =
