@@ -7,6 +7,7 @@ import { balanceNote, balanceTone, monthLabel } from "@/lib/ledger";
 import { formatMoney } from "@/lib/money";
 import { tenantName, type Tenant } from "@/lib/types";
 import { deleteTenant } from "../actions";
+import { StatementSchedule } from "../statement-schedule";
 import { TenantAccess } from "../tenant-access";
 
 type LeaseRow = {
@@ -16,6 +17,8 @@ type LeaseRow = {
   monthly_rent: string;
   currency: string;
   status: string;
+  rent_due_day: number;
+  statement_send_day: number | null;
   property: { name: string } | null;
 };
 
@@ -25,7 +28,7 @@ export default async function TenantPage({
 }: PageProps<"/tenants/[id]">) {
   const { id } = await params;
   const { error: actionError } = await searchParams;
-  const { supabase, organizationId } = await requireOrganization();
+  const { supabase, organizationId, user } = await requireOrganization();
 
   const { data, error } = await supabase
     .from("tenants")
@@ -41,7 +44,9 @@ export default async function TenantPage({
 
   const { data: leaseData, error: leaseError } = await supabase
     .from("leases")
-    .select("id, start_date, end_date, monthly_rent::text, currency, status, property:properties(name)")
+    .select(
+      "id, start_date, end_date, monthly_rent::text, currency, status, rent_due_day, statement_send_day, property:properties(name)",
+    )
     .eq("tenant_id", id)
     .eq("organization_id", organizationId)
     .order("start_date", { ascending: false });
@@ -49,6 +54,16 @@ export default async function TenantPage({
   if (leaseError) throw new Error(`Could not load leases: ${leaseError.message}`);
 
   const leases = (leaseData ?? []) as unknown as LeaseRow[];
+  const activeLeases = leases.filter((lease) => lease.status === "active");
+
+  const { data: organization } = await supabase
+    .from("organizations")
+    .select("statement_auto_send, statement_lead_days, statement_reply_to")
+    .eq("id", organizationId)
+    .maybeSingle();
+  // The landlord's copy goes to the reply-to address when there is one, and
+  // otherwise to the account's own (lib/statement-preview.ts).
+  const copyTo = organization?.statement_reply_to?.trim() || user.email || null;
 
   // The newest ledger row per lease carries the balance for that lease.
   const { data: ledgerData, error: ledgerError } = await supabase
@@ -77,7 +92,7 @@ export default async function TenantPage({
 
   return (
     <div>
-      <Link href="/tenants" className="text-sm text-neutral-500 hover:text-neutral-900">
+      <Link href="/tenants" className="-my-2 inline-flex min-h-9 items-center py-2 text-sm text-neutral-500 hover:text-neutral-900">
         &larr; Наематели
       </Link>
 
@@ -86,7 +101,7 @@ export default async function TenantPage({
         <div className="flex items-center gap-4">
           <Link
             href={`/tenants/${tenant.id}/edit`}
-            className="text-sm font-medium text-neutral-900 hover:underline"
+            className="-my-2 inline-flex min-h-9 items-center py-2 text-sm font-medium text-neutral-900 hover:underline"
           >
             Редактирай
           </Link>
@@ -138,6 +153,31 @@ export default async function TenantPage({
             ))}
           </ul>
         </>
+      )}
+
+      {activeLeases.length > 0 && (
+        <section className="mt-8">
+          <h2 className="text-lg font-semibold tracking-tight">Справка по имейл</h2>
+          <p className="mt-1 text-sm text-neutral-500">
+            Кой ден от месеца наемателят получава справката. Ден по-рано същата справка идва до
+            теб, за да я провериш.
+          </p>
+          <div className="mt-3 divide-y divide-neutral-200 rounded-lg border border-neutral-200">
+            {activeLeases.map((lease) => (
+              <StatementSchedule
+                key={lease.id}
+                leaseId={lease.id}
+                propertyName={lease.property?.name ?? "Непознат имот"}
+                rentDueDay={lease.rent_due_day}
+                sendDay={lease.statement_send_day}
+                leadDays={organization?.statement_lead_days ?? 3}
+                autoSend={organization?.statement_auto_send ?? false}
+                copyTo={copyTo}
+                tenantHasEmail={Boolean(tenant.email?.trim())}
+              />
+            ))}
+          </div>
+        </section>
       )}
 
       <TenantAccess

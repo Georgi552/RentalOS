@@ -319,3 +319,29 @@ earlier months may already have been entered by hand.
 
 Stopping is by hand. A template does not end with the lease, because the fee
 does not either: the landlord pays it between tenants too.
+
+## A statement goes out on a day chosen per tenant, and the landlord sees it first
+
+The organization's rule - `statement_lead_days` before the lease's rent due day -
+stays the default. `leases.statement_send_day` overrides it for one lease, chosen
+from the tenant's profile, 1 to 28 so the day exists in every month. Leaving it
+empty puts the lease back on the rule, so nothing changed for a lease nobody
+touched. `lib/statement-schedule.ts` is the one place that works out the day; the
+cron and the profile page both read it, so the date the page promises is the date
+the cron mails.
+
+The day before, the cron mails the landlord the same statement with a note on top
+saying when it goes out and to whom. It goes to the reply-to address from
+Settings when there is one, otherwise to the owner's login. The statement is
+built again when it is actually sent, so whatever the landlord fixes that day is
+in it.
+
+The copies are recorded in `statement_previews`, not in `statement_sends`. That
+table is what a tenant was told, and its one-success-per-month index is what
+stops a tenant being mailed twice; a landlord's copy recorded there would count
+as the tenant's statement and stop the real one.
+
+A statement sent on the 1st has its copy on the last day of the month before,
+when the ledger does not reach the new month unless something is already charged
+in it. That copy says only when and to whom; the figures are on the link the next
+morning.

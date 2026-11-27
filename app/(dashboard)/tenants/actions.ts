@@ -118,3 +118,37 @@ export async function deleteTenant(id: string) {
   revalidatePath("/tenants");
   redirect("/tenants");
 }
+
+export type SendDayState = { ok?: boolean; error?: string };
+
+// The day of the month this lease's statement is mailed. Empty puts the lease
+// back on the organization's rule (lib/statement-schedule.ts).
+export async function setStatementSendDay(
+  _prev: SendDayState,
+  formData: FormData,
+): Promise<SendDayState> {
+  const leaseId = text(formData, "lease_id");
+  const raw = text(formData, "statement_send_day");
+  const day = raw === "" ? null : Number(raw);
+
+  if (!leaseId) return { error: "Липсва договор." };
+  if (day !== null && (!Number.isInteger(day) || day < 1 || day > 28)) {
+    return { error: "Денят трябва да е между 1 и 28." };
+  }
+
+  const { supabase, organizationId } = await requireOrganization();
+
+  const { data, error } = await supabase
+    .from("leases")
+    .update({ statement_send_day: day })
+    .eq("id", leaseId)
+    .eq("organization_id", organizationId)
+    .select("tenant_id")
+    .maybeSingle();
+
+  if (error) return { error: error.message };
+  if (!data) return { error: "Договорът не е намерен." };
+
+  revalidatePath(`/tenants/${data.tenant_id}`);
+  return { ok: true };
+}

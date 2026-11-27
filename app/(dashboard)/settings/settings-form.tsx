@@ -139,7 +139,7 @@ export function StatementSettingsForm({
         max="20"
         defaultValue={String(leadDays)}
         error={state.fieldErrors?.statement_lead_days}
-        hint="Например 3: при падеж 5-то число справката тръгва на 2-ро."
+        hint="Например 3: при падеж 5-то число справката тръгва на 2-ро. За всеки наемател денят може да се смени в профила му. Ден преди изпращането копие идва до теб."
       />
 
       <Field

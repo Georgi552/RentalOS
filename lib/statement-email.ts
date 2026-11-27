@@ -15,7 +15,10 @@ export function statementSubject(statement: Statement) {
 
 // Email clients strip stylesheets and many block external CSS, so the styling
 // is inline and the layout is a table.
-export function statementHtml(statement: Statement) {
+// notice is the landlord's copy the day before: a box above the statement that
+// says when it goes out and to whom. The statement under it is the one the
+// tenant will get, built the same way.
+export function statementHtml(statement: Statement, notice?: { lines: string[]; link?: string }) {
   const row = (name: string, detail: string | null, amount: string, bold = false) => `
     <tr>
       <td style="padding:6px 0;border-bottom:1px solid #dde6e1;${bold ? "font-weight:600;" : ""}">
@@ -44,6 +47,14 @@ export function statementHtml(statement: Statement) {
   return `<!doctype html>
 <html lang="bg"><body style="margin:0;background:#f5f8f6;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#10241e">
   <div style="max-width:560px;margin:0 auto;padding:24px 16px">
+    ${
+      notice
+        ? `<div style="background:#fff7e6;border:1px solid #f3d9a4;border-radius:12px;padding:14px 18px;margin-bottom:14px;font-size:14px;color:#5c4210">
+        ${notice.lines.map((line) => `<p style="margin:0 0 6px">${escapeHtml(line)}</p>`).join("")}
+        ${notice.link ? `<p style="margin:8px 0 0"><a href="${escapeHtml(notice.link)}" style="color:#0e3a30;font-weight:600">Отвори справката</a></p>` : ""}
+      </div>`
+        : ""
+    }
     <div style="background:#0e3a30;border-radius:12px 12px 0 0;padding:14px 24px;font-weight:800;font-size:15px;letter-spacing:0.06em">
       <span style="color:#76ab93">TE</span><span style="color:#ffffff">DATA</span><span style="color:#76ab93">ONE</span>
     </div>
