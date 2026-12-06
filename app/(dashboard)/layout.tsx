@@ -14,6 +14,9 @@ const navItems: NavItem[] = [
   { href: "/expenses", label: "Разходи", icon: "expenses" },
   { href: "/documents", label: "Документи", icon: "documents" },
   { href: "/settings", label: "Настройки", icon: "settings" },
+  // A separate module with its own shell (app/(warranties)), not a section of
+  // this one.
+  { href: "/warranties", label: "Покупки и гаранции", icon: "warranty" },
 ];
 
 // requireOrganization() rather than requireUser(), so that every page in this

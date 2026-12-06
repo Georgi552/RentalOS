@@ -78,6 +78,26 @@ export default function HomePage() {
             </li>
           ))}
         </ul>
+
+        {/* A separate module, open to landlords and tenants alike. Signed out,
+            the proxy sends this link through /login and back. */}
+        <Link
+          href="/warranties"
+          className="mt-4 flex w-full items-center gap-4 rounded-2xl border border-brand-200 bg-brand-50 p-5 text-left shadow-sm hover:border-brand-300"
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-brand-600">
+            <Icon name="warranty" className="h-5 w-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">Моите покупки и гаранции</span>
+            <span className="mt-1 block text-sm text-neutral-500">
+              Касови бележки и фактури на едно място, с напомняне преди да изтече гаранцията.
+            </span>
+          </span>
+          <span aria-hidden="true" className="text-brand-600">
+            →
+          </span>
+        </Link>
       </section>
 
       <footer className="relative border-t border-neutral-200 py-6 text-center text-xs text-neutral-500">

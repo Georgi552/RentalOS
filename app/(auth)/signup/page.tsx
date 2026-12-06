@@ -1,16 +1,24 @@
 import Link from "next/link";
+import { safeRedirect } from "@/lib/safe-redirect";
 import { signUp } from "../actions";
 
 export default async function SignupPage({
   searchParams,
 }: PageProps<"/signup">) {
-  const { error } = await searchParams;
+  const { error, redirectTo } = await searchParams;
+  // Sanitised here too, so an off-site value never even reaches the DOM.
+  const safeTarget =
+    typeof redirectTo === "string" ? safeRedirect(redirectTo, "") : "";
+  // Someone who came for the warranties module is not necessarily a landlord.
+  const forWarranties = safeTarget.startsWith("/warranties");
 
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Регистрация</h1>
       <p className="mt-1 text-sm text-neutral-500">
-        За наемодатели с 1&ndash;20 имота.
+        {forWarranties
+          ? "За покупките, касовите бележки и гаранциите ти."
+          : <>За наемодатели с 1&ndash;20 имота.</>}
       </p>
 
       {typeof error === "string" && (
@@ -20,6 +28,7 @@ export default async function SignupPage({
       )}
 
       <form action={signUp} className="mt-6 space-y-4">
+        {safeTarget && <input type="hidden" name="redirectTo" value={safeTarget} />}
         <label className="block">
           <span className="text-sm font-medium">Име и фамилия</span>
           <input
@@ -66,7 +75,10 @@ export default async function SignupPage({
 
       <p className="mt-6 text-sm text-neutral-500">
         Вече имаш акаунт?{" "}
-        <Link href="/login" className="font-medium text-neutral-900 underline">
+        <Link
+          href={safeTarget ? `/login?redirectTo=${encodeURIComponent(safeTarget)}` : "/login"}
+          className="font-medium text-neutral-900 underline"
+        >
           Влез
         </Link>
       </p>

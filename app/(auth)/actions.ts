@@ -46,13 +46,16 @@ export async function signUp(formData: FormData) {
   const fullName = String(formData.get("fullName") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
+  // Where to land afterwards. Only /warranties sends one today; without it a new
+  // account lands on /dashboard as it always has.
+  const redirectTo = String(formData.get("redirectTo") ?? "");
 
   if (!email || !password) {
-    backTo("/signup", "Въведи имейл и парола.");
+    backTo("/signup", "Въведи имейл и парола.", redirectTo);
   }
 
   if (password.length < 8) {
-    backTo("/signup", "Паролата трябва да е поне 8 символа.");
+    backTo("/signup", "Паролата трябва да е поне 8 символа.", redirectTo);
   }
 
   const supabase = await createClient();
@@ -65,12 +68,16 @@ export async function signUp(formData: FormData) {
     },
   });
 
-  if (error) backTo("/signup", error.message);
+  if (error) backTo("/signup", error.message, redirectTo);
 
   // No session means Supabase is set to confirm emails first.
-  if (!data.session) redirect("/login?notice=check-email");
+  if (!data.session) {
+    const params = new URLSearchParams({ notice: "check-email" });
+    if (safeRedirect(redirectTo, "") !== "") params.set("redirectTo", redirectTo);
+    redirect(`/login?${params}`);
+  }
 
-  redirect("/dashboard");
+  redirect(safeRedirect(redirectTo));
 }
 
 export async function signOut() {

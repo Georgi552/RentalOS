@@ -28,6 +28,7 @@ const PATHS = {
   sum: "M18 5H6l6.5 7L6 19h12",
   chevron: "M6 9l6 6 6-6",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1",
+  warranty: "M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9 12l2 2 4-4",
 } as const;
 
 export type IconName = keyof typeof PATHS;

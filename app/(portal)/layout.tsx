@@ -7,6 +7,8 @@ import { requireUser } from "@/lib/auth";
 const navItems: NavItem[] = [
   { href: "/portal", label: "Справка", icon: "statement" },
   { href: "/portal/invoices", label: "Фактури", icon: "bills" },
+  // A separate module with its own shell (app/(warranties)), open to tenants too.
+  { href: "/warranties", label: "Покупки и гаранции", icon: "warranty" },
 ];
 
 // The tenant's shell. requireUser() and nothing more: the two gates that decide

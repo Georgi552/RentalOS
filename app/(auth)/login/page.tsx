@@ -73,7 +73,12 @@ export default async function LoginPage({
 
       <p className="mt-2 text-sm text-neutral-500">
         Нямаш акаунт?{" "}
-        <Link href="/signup" className="font-medium text-neutral-900 underline">
+        {/* The target travels on, so someone sent here from /warranties who has
+            no account yet still ends up in /warranties. */}
+        <Link
+          href={safeTarget ? `/signup?redirectTo=${encodeURIComponent(safeTarget)}` : "/signup"}
+          className="font-medium text-neutral-900 underline"
+        >
           Регистрирай се
         </Link>
       </p>
