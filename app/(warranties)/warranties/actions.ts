@@ -138,6 +138,45 @@ export async function updateWarrantyDocument(
   redirect(`/warranties/documents/${id}?saved=1`);
 }
 
+// What the browser read off the document (lib/warranties/ocr). Stored as is, so
+// the parser can be improved against real documents later; it is a reading,
+// not a fact, and nothing here writes a product or a warranty date.
+//
+// A document whose figures a person has already confirmed keeps that status:
+// reading it again refreshes the text and changes nothing that was checked.
+const MAX_EXTRACTED_CHARS = 100_000;
+
+export async function saveDocumentExtraction(
+  id: string,
+  input: { text: string; failed: boolean },
+): Promise<RecordDocumentResult> {
+  const { supabase } = await requireWarrantyUser();
+
+  const { data: document } = await supabase
+    .from("warranty_documents")
+    .select("extraction_status")
+    .eq("id", id)
+    .maybeSingle();
+  if (!document) return { ok: false, error: "Документът не е намерен." };
+
+  const text = String(input.text ?? "").slice(0, MAX_EXTRACTED_CHARS);
+  const status =
+    document.extraction_status === "confirmed"
+      ? "confirmed"
+      : input.failed || !text.trim()
+        ? "failed"
+        : "extracted";
+
+  const { error } = await supabase
+    .from("warranty_documents")
+    .update({ extracted_text: text || null, extraction_status: status })
+    .eq("id", id);
+  if (error) return { ok: false, error: error.message };
+
+  revalidateModule();
+  return { ok: true };
+}
+
 // The row goes first and the file second, as with rental documents: products
 // refer to the row (ON DELETE SET NULL), and a refused delete must not leave a
 // record pointing at a file that is already gone. The products themselves stay;

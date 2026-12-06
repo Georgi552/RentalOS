@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import { ItemsTable } from "@/components/warranties/items-table";
+import { OcrPanel } from "@/components/warranties/ocr-panel";
 import { Notice } from "@/components/warranties/notice";
 import { formatMoney } from "@/lib/money";
 import { requireWarrantyUser } from "@/lib/warranties/auth";
@@ -78,7 +79,15 @@ export default async function WarrantyDocumentPage({
           )}
         </section>
 
-        <section>
+        <section className="space-y-6">
+          <OcrPanel
+            documentId={id}
+            storagePath={document.storage_path}
+            mimeType={document.mime_type}
+            extractedText={document.extracted_text}
+            autoStart={Boolean(query.uploaded) && document.extraction_status === "pending"}
+          />
+          <div>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             <dt className="text-neutral-500">Вид</dt>
             <dd>{DOCUMENT_TYPE_LABELS[document.document_type]}</dd>
@@ -99,6 +108,7 @@ export default async function WarrantyDocumentPage({
               action={deleteWarrantyDocument.bind(null, id)}
               confirmMessage="Да изтрия ли документа? Продуктите от него остават, но без документ."
             />
+          </div>
           </div>
         </section>
       </div>

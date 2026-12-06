@@ -51,11 +51,12 @@ export type WarrantyDocument = {
   total_amount: string | null;
   currency: string;
   extraction_status: ExtractionStatus;
+  extracted_text: string | null;
   created_at: string;
 };
 
 export const DOCUMENT_SELECT =
-  "id, storage_path, file_name, mime_type, file_size, document_type, merchant, purchase_date, document_number, total_amount::text, currency, extraction_status, created_at";
+  "id, storage_path, file_name, mime_type, file_size, document_type, merchant, purchase_date, document_number, total_amount::text, currency, extraction_status, extracted_text, created_at";
 
 export const CURRENCIES = ["EUR", "BGN"] as const;
 

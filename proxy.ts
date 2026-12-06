@@ -66,6 +66,11 @@ export const config = {
     //
     // Route handlers that do need a session live outside /api - the document
     // download and the CSV export - and stay behind this proxy.
-    "/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    //
+    // ocr/ is the in-browser OCR engine and language models, copied from
+    // node_modules (scripts/copy-ocr-assets.mjs). Open-source files with no
+    // user data in them, several MB each, loaded by a web worker: checking a
+    // session on every one of them buys nothing.
+    "/((?!api/|ocr/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

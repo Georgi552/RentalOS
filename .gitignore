@@ -58,3 +58,6 @@ supabase/PENDING.sql
 
 # real invoices used for building the parsers: personal data, never committed
 samples/
+
+# copied from node_modules by scripts/copy-ocr-assets.mjs before dev and build
+/public/ocr/

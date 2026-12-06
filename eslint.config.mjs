@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // The Cloudflare Worker is a separate deployment with its own toolchain and
     // its own tsconfig. It is not part of the Next.js app.
     "workers/**",
+    // Minified OCR engine copied from node_modules (scripts/copy-ocr-assets.mjs).
+    "public/ocr/**",
   ]),
 ]);
 
