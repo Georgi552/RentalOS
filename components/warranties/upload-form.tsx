@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { inputClass } from "@/components/form";
 import { recordWarrantyDocument } from "@/app/(warranties)/warranties/actions";
 import { createClient } from "@/lib/supabase/client";
+import { prepareImageForUpload } from "@/lib/warranties/image";
 import {
   ALLOWED_MIME_TYPES,
   MAX_UPLOAD_BYTES,
@@ -27,6 +28,8 @@ function checkFile(file: File): string | null {
 export function WarrantyUploadForm({ userId }: { userId: string }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const [preparing, setPreparing] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -40,10 +43,17 @@ export function WarrantyUploadForm({ userId }: { userId: string }) {
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
   }, []);
 
-  function choose(next: File | null) {
+  async function choose(picked: File | null) {
     setError(null);
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     previewRef.current = null;
+
+    let next = picked;
+    if (next?.type.startsWith("image/")) {
+      setPreparing(true);
+      next = await prepareImageForUpload(next);
+      setPreparing(false);
+    }
 
     if (next) {
       const problem = checkFile(next);
@@ -123,7 +133,7 @@ export function WarrantyUploadForm({ userId }: { userId: string }) {
         onDrop={(event) => {
           event.preventDefault();
           setDragging(false);
-          choose(event.dataTransfer.files?.[0] ?? null);
+          void choose(event.dataTransfer.files?.[0] ?? null);
         }}
         className={`rounded-xl border-2 border-dashed px-6 py-8 text-center ${
           dragging ? "border-brand-500 bg-brand-50" : "border-neutral-300"
@@ -135,18 +145,44 @@ export function WarrantyUploadForm({ userId }: { userId: string }) {
           ref={inputRef}
           type="file"
           accept=".pdf,image/jpeg,image/png,image/webp"
-          onChange={(event) => choose(event.currentTarget.files?.[0] ?? null)}
+          onChange={(event) => void choose(event.currentTarget.files?.[0] ?? null)}
           className="sr-only"
           id="warranty-file"
         />
-        <p className="text-sm text-neutral-600">Плъзни файла тук или</p>
-        <label
-          htmlFor="warranty-file"
-          className="mt-2 inline-flex min-h-10 cursor-pointer items-center rounded-md bg-neutral-900 px-4 text-sm font-medium text-white hover:bg-neutral-700"
-        >
-          Избери файл
-        </label>
-        <p className="mt-2 text-xs text-neutral-500">PDF или снимка, до 10 MB.</p>
+        {/* capture opens the rear camera straight away on a phone. A desktop
+            browser ignores it, which is why the button is shown only where the
+            pointer is a finger. */}
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={(event) => void choose(event.currentTarget.files?.[0] ?? null)}
+          className="sr-only"
+          id="warranty-camera"
+        />
+        <p className="text-sm text-neutral-600 pointer-coarse:hidden">Плъзни файла тук или</p>
+        <div className="mt-2 flex flex-wrap justify-center gap-3">
+          <label
+            htmlFor="warranty-camera"
+            className="hidden min-h-12 cursor-pointer items-center gap-2 rounded-md bg-neutral-900 px-5 text-sm font-medium text-white hover:bg-neutral-700 pointer-coarse:inline-flex"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-5 w-5">
+              <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8" />
+            </svg>
+            Снимай
+          </label>
+          <label
+            htmlFor="warranty-file"
+            className="inline-flex min-h-10 cursor-pointer items-center rounded-md bg-neutral-900 px-4 text-sm font-medium text-white hover:bg-neutral-700 pointer-coarse:min-h-12 pointer-coarse:border pointer-coarse:border-neutral-300 pointer-coarse:bg-white pointer-coarse:text-neutral-900"
+          >
+            Избери файл
+          </label>
+        </div>
+        <p className="mt-2 text-xs text-neutral-500">
+          PDF или снимка, до 10 MB. Голяма снимка се смалява преди качване.
+        </p>
+        {preparing && <p className="mt-2 text-sm text-neutral-600">Подготвям снимката...</p>}
       </div>
 
       {file && (
@@ -166,8 +202,9 @@ export function WarrantyUploadForm({ userId }: { userId: string }) {
             <button
               type="button"
               onClick={() => {
-                choose(null);
+                void choose(null);
                 if (inputRef.current) inputRef.current.value = "";
+                if (cameraRef.current) cameraRef.current.value = "";
               }}
               className="mt-2 text-sm text-neutral-500 hover:text-neutral-900 hover:underline"
             >
@@ -196,7 +233,7 @@ export function WarrantyUploadForm({ userId }: { userId: string }) {
       <div className="flex items-center gap-3">
         <button
           type="submit"
-          disabled={busy || !file}
+          disabled={busy || preparing || !file}
           className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700 disabled:opacity-50"
         >
           {busy ? "Качване..." : "Качи"}
