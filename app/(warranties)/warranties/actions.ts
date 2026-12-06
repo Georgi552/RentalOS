@@ -6,6 +6,7 @@ import { parseMoney } from "@/lib/money";
 import { requireWarrantyUser } from "@/lib/warranties/auth";
 import { addMonths, isDate } from "@/lib/warranties/dates";
 import { parseReceipt } from "@/lib/warranties/parse-receipt";
+import { cleanReminderDays } from "@/lib/warranties/reminders";
 import {
   ALLOWED_MIME_TYPES,
   MAX_UPLOAD_BYTES,
@@ -230,7 +231,7 @@ function parseItem(formData: FormData) {
     warranty_duration_months: text(formData, "warranty_duration_months", 10),
     warranty_end_date: text(formData, "warranty_end_date"),
     warranty_kind: text(formData, "warranty_kind") || "commercial",
-    reminder_enabled: formData.get("reminder_enabled") ? "on" : "",
+    reminder_days: cleanReminderDays(formData.getAll("reminder_days")).join(","),
     notes: text(formData, "notes", 2000),
   };
   const fieldErrors: Record<string, string> = {};
@@ -285,6 +286,8 @@ function parseItem(formData: FormData) {
     return { ok: false as const, state: { fieldErrors, values } };
   }
 
+  const reminderDays = cleanReminderDays(values.reminder_days ? values.reminder_days.split(",") : []);
+
   return {
     ok: true as const,
     data: {
@@ -303,7 +306,9 @@ function parseItem(formData: FormData) {
       warranty_source: endDate ? ("user" as const) : null,
       warranty_confirmed: Boolean(endDate),
       warranty_kind: values.warranty_kind,
-      reminder_enabled: values.reminder_enabled === "on",
+      // reminder_enabled must agree with the list (0031 checks it).
+      reminder_days: reminderDays,
+      reminder_enabled: reminderDays.length > 0,
       notes: values.notes || null,
     },
     values,
@@ -365,6 +370,7 @@ export async function deleteWarrantyItem(id: string) {
 // ---------------------------------------------------------------------------
 
 export type ConfirmPayload = {
+  reminder_days: number[];
   document_type: string;
   merchant: string;
   purchase_date: string;
@@ -424,6 +430,8 @@ export async function confirmWarrantyDocument(
     total = parsed.value;
   }
 
+  const reminderDays = cleanReminderDays(Array.isArray(payload.reminder_days) ? payload.reminder_days : []);
+
   const readMonths = document.extracted_text
     ? parseReceipt(document.extracted_text).warrantyMonths
     : null;
@@ -482,7 +490,8 @@ export async function confirmWarrantyDocument(
           : null,
         warranty_kind: kind,
         warranty_confirmed: Boolean(endDate),
-        reminder_enabled: true,
+        reminder_days: reminderDays,
+        reminder_enabled: reminderDays.length > 0,
       },
     ];
   });
@@ -517,4 +526,28 @@ export async function confirmWarrantyDocument(
 
   revalidateModule();
   redirect(`/warranties/documents/${id}?confirmed=${items.length}`);
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+export async function saveWarrantySettings(_state: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, user } = await requireWarrantyUser();
+  const days = cleanReminderDays(formData.getAll("reminder_days"));
+  const email = text(formData, "reminder_email", 320);
+  const values = { reminder_days: days.join(","), reminder_email: email };
+
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return { fieldErrors: { reminder_email: "Невалиден имейл адрес." }, values };
+  }
+
+  const { error } = await supabase.from("warranty_settings").upsert(
+    { user_id: user.id, default_reminder_days: days, reminder_email: email || null },
+    { onConflict: "user_id" },
+  );
+  if (error) return { error: error.message, values };
+
+  revalidateModule();
+  redirect("/warranties/settings?saved=1");
 }

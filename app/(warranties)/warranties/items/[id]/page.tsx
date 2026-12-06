@@ -7,6 +7,11 @@ import { formatMoney } from "@/lib/money";
 import { requireWarrantyUser } from "@/lib/warranties/auth";
 import { daysBetween, formatDate, todayIso, warrantyStatus } from "@/lib/warranties/dates";
 import {
+  REMINDER_LABELS,
+  cleanReminderDays,
+  nextReminderDate,
+} from "@/lib/warranties/reminders";
+import {
   ITEM_SELECT,
   WARRANTY_KIND_LABELS,
   WARRANTY_SOURCE_LABELS,
@@ -30,6 +35,32 @@ export default async function WarrantyItemPage({
   const today = todayIso();
   const status = warrantyStatus(item, today);
   const left = item.warranty_end_date ? daysBetween(today, item.warranty_end_date) : null;
+
+  const { data: sentRows } = await supabase
+    .from("warranty_reminders")
+    .select("days_before, warranty_end_date, reminder_date, status, sent_to")
+    .eq("warranty_item_id", id)
+    .order("created_at", { ascending: false })
+    .limit(10);
+  const sent = (sentRows ?? []) as {
+    days_before: number;
+    warranty_end_date: string;
+    reminder_date: string;
+    status: string;
+    sent_to: string | null;
+  }[];
+  const chosen = cleanReminderDays(item.reminder_days ?? []);
+  const next =
+    item.warranty_confirmed && item.warranty_end_date && chosen.length
+      ? nextReminderDate(
+          item.warranty_end_date,
+          chosen,
+          today,
+          sent
+            .filter((r) => r.warranty_end_date === item.warranty_end_date && r.status !== "failed")
+            .map((r) => r.days_before),
+        )
+      : null;
 
   return (
     <div className="max-w-2xl">
@@ -81,10 +112,31 @@ export default async function WarrantyItemPage({
         </dd>
         <dt className="text-neutral-500">Вид гаранция</dt>
         <dd>{WARRANTY_KIND_LABELS[item.warranty_kind]}</dd>
+        <dt className="text-neutral-500">Напомняния</dt>
+        <dd>{chosen.length ? chosen.map((d) => REMINDER_LABELS[d]).join(", ") : "Изключени"}</dd>
         <dt className="text-neutral-500">Следващо напомняне</dt>
-        <dd className="text-neutral-500">
-          {item.reminder_enabled ? "Напомнянията идват в следваща версия." : "Изключени"}
+        <dd>
+          {next
+            ? next === today
+              ? "днес"
+              : formatDate(next)
+            : chosen.length && !item.warranty_confirmed
+              ? "след потвърждение на крайната дата"
+              : "—"}
         </dd>
+        {sent.length > 0 && (
+          <>
+            <dt className="text-neutral-500">Изпратени</dt>
+            <dd className="space-y-0.5">
+              {sent.map((r, i) => (
+                <span key={i} className="block text-xs">
+                  {formatDate(r.reminder_date)} · {REMINDER_LABELS[r.days_before as 30 | 7 | 1] ?? `${r.days_before} дни`}
+                  {r.status === "failed" ? " · неуспешно" : r.status === "sending" ? " · изпраща се" : r.sent_to ? ` · ${r.sent_to}` : ""}
+                </span>
+              ))}
+            </dd>
+          </>
+        )}
         <dt className="text-neutral-500">Документ</dt>
         <dd>
           {item.document_id ? (

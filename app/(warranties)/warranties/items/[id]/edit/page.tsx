@@ -20,6 +20,7 @@ export default async function EditWarrantyItemPage({
       <WarrantyItemForm
         action={updateWarrantyItem.bind(null, id)}
         item={data as unknown as WarrantyItem}
+        defaultReminderDays={(data as unknown as WarrantyItem).reminder_days}
         submitLabel="Запиши"
         cancelHref={`/warranties/items/${id}`}
       />

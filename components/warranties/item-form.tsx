@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { Field, FormError, SelectField, SubmitRow, TextAreaField, inputClass } from "@/components/form";
 import type { FormState } from "@/app/(warranties)/warranties/actions";
+import { ReminderChoice } from "@/components/warranties/reminder-choice";
 import { addMonths, isDate } from "@/lib/warranties/dates";
 import { CURRENCIES, WARRANTY_KIND_LABELS, type WarrantyItem } from "@/lib/warranties/types";
 
@@ -10,6 +11,7 @@ export function WarrantyItemForm({
   action,
   item,
   defaults,
+  defaultReminderDays,
   submitLabel,
   cancelHref,
 }: {
@@ -17,6 +19,8 @@ export function WarrantyItemForm({
   item?: WarrantyItem;
   // Taken from the document when a product is added to one.
   defaults?: { merchant?: string | null; purchase_date?: string | null; currency?: string };
+  // From the person's settings, for a new product.
+  defaultReminderDays: readonly number[];
   submitLabel: string;
   cancelHref: string;
 }) {
@@ -42,7 +46,9 @@ export function WarrantyItemForm({
   }
 
   const assumed = !state.values && item?.warranty_source === "assumed";
-  const reminder = state.values ? state.values.reminder_enabled === "on" : (item?.reminder_enabled ?? true);
+  const reminderDays = state.values
+    ? state.values.reminder_days.split(",").filter(Boolean).map(Number)
+    : (item?.reminder_days ?? defaultReminderDays);
 
   return (
     <form action={formAction} className="mt-6 max-w-xl space-y-4">
@@ -136,10 +142,8 @@ export function WarrantyItemForm({
           error={state.fieldErrors?.warranty_kind}
         />
 
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="reminder_enabled" defaultChecked={reminder} />
-          Напомняй ми преди да изтече
-        </label>
+        {/* Keyed by the saved choice so a refused submit re-ticks what was sent. */}
+        <ReminderChoice key={reminderDays.join(",")} defaultValue={reminderDays} />
       </fieldset>
 
       <TextAreaField label="Бележки" name="notes" defaultValue={v("notes")} />

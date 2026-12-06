@@ -10,6 +10,7 @@ import { requireWarrantyUser } from "@/lib/warranties/auth";
 import { formatDate, todayIso } from "@/lib/warranties/dates";
 import { formatBytes } from "@/lib/warranties/documents";
 import { parseReceipt } from "@/lib/warranties/parse-receipt";
+import { loadWarrantySettings } from "@/lib/warranties/settings";
 import {
   DOCUMENT_SELECT,
   DOCUMENT_TYPE_LABELS,
@@ -28,13 +29,14 @@ export default async function WarrantyDocumentPage({
 }: PageProps<"/warranties/documents/[id]">) {
   const { id } = await params;
   const query = await searchParams;
-  const { supabase } = await requireWarrantyUser();
+  const { supabase, user } = await requireWarrantyUser();
 
   const [{ data: doc }, { data: itemRows }] = await Promise.all([
     supabase.from("warranty_documents").select(DOCUMENT_SELECT).eq("id", id).maybeSingle(),
     supabase.from("warranty_items").select(ITEM_SELECT).eq("document_id", id).order("created_at"),
   ]);
   if (!doc) notFound();
+  const settings = await loadWarrantySettings(supabase, user.id);
   const document = doc as unknown as WarrantyDocument;
   const items = (itemRows ?? []) as unknown as WarrantyItem[];
   const fileHref = `/warranties/documents/${id}/file`;
@@ -115,6 +117,7 @@ export default async function WarrantyDocumentPage({
                 parsed={parsed}
                 current={document}
                 existingItems={items.length}
+                defaultReminderDays={settings.defaultReminderDays}
               />
               <ConfirmDeleteButton
                 action={deleteWarrantyDocument.bind(null, id)}

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { WarrantyItemForm } from "@/components/warranties/item-form";
 import { requireWarrantyUser } from "@/lib/warranties/auth";
+import { loadWarrantySettings } from "@/lib/warranties/settings";
 import { createWarrantyItem } from "../../actions";
 
 export const metadata = { title: "Добави покупка" };
@@ -12,7 +13,8 @@ export default async function NewWarrantyItemPage({
 }: PageProps<"/warranties/items/new">) {
   const { document: documentParam } = await searchParams;
   const documentId = typeof documentParam === "string" ? documentParam : null;
-  const { supabase } = await requireWarrantyUser();
+  const { supabase, user } = await requireWarrantyUser();
+  const settings = await loadWarrantySettings(supabase, user.id);
 
   let defaults: { merchant: string | null; purchase_date: string | null; currency: string } | undefined;
   if (documentId) {
@@ -31,6 +33,7 @@ export default async function NewWarrantyItemPage({
       <WarrantyItemForm
         action={createWarrantyItem.bind(null, documentId)}
         defaults={defaults}
+        defaultReminderDays={settings.defaultReminderDays}
         submitLabel="Запиши"
         cancelHref={documentId ? `/warranties/documents/${documentId}` : "/warranties/items"}
       />

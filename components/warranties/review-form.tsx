@@ -9,6 +9,7 @@ import {
 import { addMonths, formatDate, isDate } from "@/lib/warranties/dates";
 import type { Confidence, ParsedReceipt } from "@/lib/warranties/parse-receipt";
 import { CURRENCIES, DOCUMENT_TYPE_LABELS } from "@/lib/warranties/types";
+import { ReminderChoice } from "@/components/warranties/reminder-choice";
 
 type Row = ConfirmPayload["items"][number] & { key: number };
 
@@ -43,7 +44,9 @@ export function ReviewForm({
   parsed,
   current,
   existingItems,
+  defaultReminderDays,
 }: {
+  defaultReminderDays: readonly number[];
   documentId: string;
   parsed: ParsedReceipt | null;
   // What the document already holds - entered by hand in an earlier visit.
@@ -79,6 +82,7 @@ export function ReviewForm({
           warranty_kind: "commercial",
         })),
   );
+  const [reminderDays, setReminderDays] = useState<number[]>([...defaultReminderDays]);
   const [error, setError] = useState<string | null>(null);
   const [itemErrors, setItemErrors] = useState<Record<number, string>>({});
   const [pending, startTransition] = useTransition();
@@ -105,6 +109,7 @@ export function ReviewForm({
     startTransition(async () => {
       const result = await confirmWarrantyDocument(documentId, {
         ...doc,
+        reminder_days: reminderDays,
         items: rows.map((row) => ({
           product_name: row.product_name,
           quantity: row.quantity,
@@ -241,6 +246,14 @@ export function ReviewForm({
           + Добави продукт
         </button>
       </fieldset>
+
+      {rows.length > 0 && (
+        <ReminderChoice
+          legend="Напомняне преди изтичане (за всички продукти тук)"
+          value={reminderDays}
+          onChange={setReminderDays}
+        />
+      )}
 
       <button
         type="submit"

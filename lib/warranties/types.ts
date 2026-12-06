@@ -31,12 +31,14 @@ export type WarrantyItem = {
   warranty_kind: WarrantyKind;
   warranty_confirmed: boolean;
   reminder_enabled: boolean;
+  // Which of 30, 7 and 1 day before the end date to be reminded (0031).
+  reminder_days: number[];
   notes: string | null;
   created_at: string;
 };
 
 export const ITEM_SELECT =
-  "id, document_id, product_name, category, merchant, quantity, price::text, currency, purchase_date, warranty_duration_months, warranty_end_date, warranty_source, warranty_kind, warranty_confirmed, reminder_enabled, notes, created_at";
+  "id, document_id, product_name, category, merchant, quantity, price::text, currency, purchase_date, warranty_duration_months, warranty_end_date, warranty_source, warranty_kind, warranty_confirmed, reminder_enabled, reminder_days, notes, created_at";
 
 export type WarrantyDocument = {
   id: string;
