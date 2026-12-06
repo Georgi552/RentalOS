@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { parseMoney } from "@/lib/money";
 import { requireWarrantyUser } from "@/lib/warranties/auth";
 import { addMonths, isDate } from "@/lib/warranties/dates";
+import { parseReceipt } from "@/lib/warranties/parse-receipt";
 import {
   ALLOWED_MIME_TYPES,
   MAX_UPLOAD_BYTES,
@@ -357,4 +358,163 @@ export async function deleteWarrantyItem(id: string) {
   if (error) redirect(`/warranties/items/${id}?error=${encodeURIComponent(error.message)}`);
   revalidateModule();
   redirect("/warranties/items");
+}
+
+// ---------------------------------------------------------------------------
+// Confirming what was read
+// ---------------------------------------------------------------------------
+
+export type ConfirmPayload = {
+  document_type: string;
+  merchant: string;
+  purchase_date: string;
+  document_number: string;
+  total_amount: string;
+  currency: string;
+  items: {
+    product_name: string;
+    quantity: string;
+    price: string;
+    warranty_duration_months: string;
+    warranty_kind: string;
+  }[];
+};
+
+export type ConfirmResult = { ok: false; error: string; itemErrors?: Record<number, string> };
+
+// The one place a reading becomes data. Everything arrives from the review
+// form, which a person has looked at, and is checked again here.
+//
+// A warranty date is the document's own only when the period the person saved
+// is the one the parser read off the document text - re-read here, on the
+// server, rather than taken from the browser. Anything else they typed is
+// theirs. Either way it is confirmed: saving this form is the confirmation.
+//
+// The document is updated first and the products written second. Should the
+// second step fail, the document is confirmed with what it had and the
+// products can be added by hand; the reverse order would leave products under
+// a document that still offers to create them again.
+export async function confirmWarrantyDocument(
+  id: string,
+  payload: ConfirmPayload,
+): Promise<ConfirmResult> {
+  const { supabase } = await requireWarrantyUser();
+
+  const { data: document } = await supabase
+    .from("warranty_documents")
+    .select("extracted_text")
+    .eq("id", id)
+    .maybeSingle();
+  if (!document) return { ok: false, error: "Документът не е намерен." };
+
+  const clip = (value: unknown, max = 200) => String(value ?? "").trim().slice(0, max);
+  const documentType = clip(payload.document_type);
+  const merchant = clip(payload.merchant);
+  const purchaseDate = clip(payload.purchase_date, 10);
+  const documentNumber = clip(payload.document_number, 100);
+  const currency = clip(payload.currency, 3) || "EUR";
+
+  if (!(documentType in DOCUMENT_TYPE_LABELS)) return { ok: false, error: "Избери вид документ." };
+  if (purchaseDate && !isDate(purchaseDate)) return { ok: false, error: "Невалидна дата на покупка." };
+  if (!(CURRENCIES as readonly string[]).includes(currency)) return { ok: false, error: "Невалидна валута." };
+  let total: string | null = null;
+  if (clip(payload.total_amount)) {
+    const parsed = parseMoney(clip(payload.total_amount));
+    if (!parsed.ok) return { ok: false, error: "Общата сума трябва да е като 49.90 или 49,90." };
+    total = parsed.value;
+  }
+
+  const readMonths = document.extracted_text
+    ? parseReceipt(document.extracted_text).warrantyMonths
+    : null;
+
+  const itemErrors: Record<number, string> = {};
+  const rows = (Array.isArray(payload.items) ? payload.items : []).slice(0, 50);
+  const items = rows.flatMap((row, index) => {
+    const name = clip(row.product_name);
+    if (!name) {
+      itemErrors[index] = "Липсва име на продукта.";
+      return [];
+    }
+    const quantityText = clip(row.quantity, 10) || "1";
+    const quantity = Number.parseInt(quantityText, 10);
+    if (!/^\d+$/.test(quantityText) || quantity < 1 || quantity > 10000) {
+      itemErrors[index] = "Броят трябва да е цяло число, поне 1.";
+      return [];
+    }
+    let price: string | null = null;
+    if (clip(row.price)) {
+      const parsed = parseMoney(clip(row.price));
+      if (!parsed.ok) {
+        itemErrors[index] = "Цената трябва да е като 49.90 или 49,90.";
+        return [];
+      }
+      price = parsed.value;
+    }
+    let months: number | null = null;
+    const monthsText = clip(row.warranty_duration_months, 10);
+    if (monthsText) {
+      months = Number.parseInt(monthsText, 10);
+      if (!/^\d+$/.test(monthsText) || months > 600) {
+        itemErrors[index] = "Срокът е брой месеци, от 0 до 600.";
+        return [];
+      }
+      if (!purchaseDate) {
+        itemErrors[index] = "За гаранционен срок е нужна дата на покупка.";
+        return [];
+      }
+    }
+    const kind = row.warranty_kind === "legal" ? "legal" : "commercial";
+    const endDate = months !== null && purchaseDate ? addMonths(purchaseDate, months) : null;
+    return [
+      {
+        document_id: id,
+        product_name: name,
+        merchant: merchant || null,
+        quantity,
+        price,
+        currency,
+        purchase_date: purchaseDate || null,
+        warranty_duration_months: months,
+        warranty_end_date: endDate,
+        warranty_source: endDate
+          ? ((readMonths !== null && months === readMonths ? "document" : "user") as "document" | "user")
+          : null,
+        warranty_kind: kind,
+        warranty_confirmed: Boolean(endDate),
+        reminder_enabled: true,
+      },
+    ];
+  });
+  if (Object.keys(itemErrors).length > 0) {
+    return { ok: false, error: "Провери отбелязаните продукти.", itemErrors };
+  }
+
+  const { error: documentError } = await supabase
+    .from("warranty_documents")
+    .update({
+      document_type: documentType,
+      merchant: merchant || null,
+      purchase_date: purchaseDate || null,
+      document_number: documentNumber || null,
+      total_amount: total,
+      currency,
+      extraction_status: "confirmed",
+    })
+    .eq("id", id);
+  if (documentError) return { ok: false, error: documentError.message };
+
+  if (items.length > 0) {
+    const { error: itemsError } = await supabase.from("warranty_items").insert(items);
+    if (itemsError) {
+      revalidateModule();
+      return {
+        ok: false,
+        error: `Документът е потвърден, но продуктите не бяха записани: ${itemsError.message}. Добави ги ръчно.`,
+      };
+    }
+  }
+
+  revalidateModule();
+  redirect(`/warranties/documents/${id}?confirmed=${items.length}`);
 }

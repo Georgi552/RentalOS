@@ -10,7 +10,7 @@
     "start": "next start",
     "lint": "eslint",
     "db:pending": "node scripts/db-pending.mjs",
-    "test": "node tests/run.mjs"
+    "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning tests/run.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.5",

@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import { ItemsTable } from "@/components/warranties/items-table";
 import { OcrPanel } from "@/components/warranties/ocr-panel";
+import { ReviewForm } from "@/components/warranties/review-form";
 import { Notice } from "@/components/warranties/notice";
 import { formatMoney } from "@/lib/money";
 import { requireWarrantyUser } from "@/lib/warranties/auth";
 import { formatDate, todayIso } from "@/lib/warranties/dates";
 import { formatBytes } from "@/lib/warranties/documents";
+import { parseReceipt } from "@/lib/warranties/parse-receipt";
 import {
   DOCUMENT_SELECT,
   DOCUMENT_TYPE_LABELS,
@@ -36,6 +38,12 @@ export default async function WarrantyDocumentPage({
   const document = doc as unknown as WarrantyDocument;
   const items = (itemRows ?? []) as unknown as WarrantyItem[];
   const fileHref = `/warranties/documents/${id}/file`;
+  // Until a person confirms it, the document shows the review form, filled in
+  // from what the parser makes of the text. Parsing is cheap and deterministic,
+  // so it is redone on every view rather than stored.
+  const confirmed = document.extraction_status === "confirmed";
+  const parsed = !confirmed && document.extracted_text ? parseReceipt(document.extracted_text) : null;
+  const confirmedCount = typeof query.confirmed === "string" ? Number(query.confirmed) : null;
 
   return (
     <div>
@@ -52,7 +60,17 @@ export default async function WarrantyDocumentPage({
         {EXTRACTION_STATUS_LABELS[document.extraction_status]}
       </p>
 
-      <Notice text={query.uploaded ? "Документът е качен. Добави продуктите от него." : query.saved ? "Записано." : undefined} />
+      <Notice
+        text={
+          confirmedCount !== null
+            ? `Потвърдено.${confirmedCount > 0 ? ` Записани продукти: ${confirmedCount}.` : ""}`
+            : query.uploaded
+              ? "Документът е качен. Изчакай разчитането, провери данните и потвърди."
+              : query.saved
+                ? "Записано."
+                : undefined
+        }
+      />
       <Notice tone="error" text={typeof query.error === "string" ? query.error : undefined} />
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -87,6 +105,23 @@ export default async function WarrantyDocumentPage({
             extractedText={document.extracted_text}
             autoStart={Boolean(query.uploaded) && document.extraction_status === "pending"}
           />
+          {!confirmed ? (
+            <>
+              {/* Keyed by the text, so a reading that finishes after the page
+                  loaded fills the form in instead of leaving it empty. */}
+              <ReviewForm
+                key={document.extracted_text?.length ?? 0}
+                documentId={id}
+                parsed={parsed}
+                current={document}
+                existingItems={items.length}
+              />
+              <ConfirmDeleteButton
+                action={deleteWarrantyDocument.bind(null, id)}
+                confirmMessage="Да изтрия ли документа? Продуктите от него остават, но без документ."
+              />
+            </>
+          ) : (
           <div>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             <dt className="text-neutral-500">Вид</dt>
@@ -110,6 +145,7 @@ export default async function WarrantyDocumentPage({
             />
           </div>
           </div>
+          )}
         </section>
       </div>
 
